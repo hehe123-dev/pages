@@ -87,6 +87,50 @@
     $modalMask.classList.add('show');
   }
   function closeModal() { $modalMask.classList.remove('show'); }
+
+  // VIP/SVIP 电子合同签署
+  function signVipContract(plan, onSigned) {
+    const s = Store.get();
+    const tplId = plan.kind === 'svip' ? 'CTPL4' : 'CTPL3';
+    const tpl = s.contractTemplates.find(t => t.id === tplId);
+    const company = s.currentUser.company;
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('zh-CN');
+    const cid = Store.uid('CT');
+    const amount = plan.kind === 'svip' ? `¥${plan.price}` : `¥${plan.price}（到账 ${plan.aic + (plan.bonus || 0)} AIC）`;
+    const product = plan.name;
+    const content = (tpl?.content || '')
+      .replace(/\{\{company\}\}/g, company)
+      .replace(/\{\{product\}\}/g, product)
+      .replace(/\{\{amount\}\}/g, plan.price)
+      .replace(/\{\{aic\}\}/g, plan.aic + (plan.bonus || 0))
+      .replace(/\{\{duration\}\}/g, plan.duration || '/')
+      .replace(/\{\{date\}\}/g, dateStr)
+      .replace(/\{\{contractId\}\}/g, cid);
+    let agreed = false;
+    const renderContractModal = () => {
+      openModal(`
+        <pre style="white-space:pre-wrap;font-size:12px;color:#333;line-height:1.7;max-height:50vh;overflow-y:auto;margin-bottom:16px;background:#f8f9fa;padding:12px;border-radius:8px">${U.escapeHtml(content)}</pre>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer" id="agreeCheck">
+          <span style="width:20px;height:20px;border-radius:4px;border:2px solid ${agreed ? '#1976d2' : '#ccc'};background:${agreed ? '#1976d2' : '#fff'};display:flex;align-items:center;justify-content:center;transition:all .15s" id="agreeBox">
+            ${agreed ? '<i data-lucide="check" style="width:14px;height:14px;color:#fff"></i>' : ''}
+          </span>
+          <span style="font-size:13px;color:#555">我已阅读并同意《${U.escapeHtml(tpl?.name || '电子合同')}》</span>
+        </div>
+        <button class="btn block" id="confirmSign" style="${agreed ? '' : 'opacity:0.5;pointer-events:none'}background:linear-gradient(135deg,#1976d2,#1565c0);color:#fff;border:none;padding:12px;font-size:14px">
+          <i data-lucide="pen-tool"></i> 确认签署并支付
+        </button>
+      `, '电子合同签署');
+      document.getElementById('agreeCheck').onclick = () => { agreed = !agreed; renderContractModal(); };
+      document.getElementById('confirmSign').onclick = () => {
+        if (!agreed) { toast('请先阅读并同意合同条款'); return; }
+        closeModal();
+        if (onSigned) onSigned();
+      };
+      if (window.lucide) setTimeout(() => lucide.createIcons(), 0);
+    };
+    renderContractModal();
+  }
   $modalMask.addEventListener('click', (e) => {
     if (e.target === $modalMask) closeModal();
   });
@@ -280,8 +324,8 @@
         </div>
         <div class="card">
           <div class="title">选择版本</div>
-          <div style="display:flex;gap:8px;margin-top:10px">
-            ${r.tiers.map((t, i) => '<div class="rpt-card-tier' + (i === tierIdx ? ' selected' : '') + '" data-tier="' + i + '" style="flex:1;padding:10px;border-radius:8px;background:#f7f8ff;text-align:center;cursor:pointer;border:1px solid ' + (i === tierIdx ? '#1976d2' : 'transparent') + '"><div class="rpt-card-tier-name">' + t.name + '</div><div class="rpt-card-tier-desc">' + t.label + '</div><div style="font-size:14px;color:#e65100;font-weight:600;margin-top:4px">' + t.aic + ' AIC</div></div>').join('')}
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+            ${r.tiers.map((t, i) => '<div class="rpt-card-tier' + (i === tierIdx ? ' selected' : '') + '" data-tier="' + i + '" style="padding:12px;border-radius:8px;background:#f7f8ff;cursor:pointer;border:1px solid ' + (i === tierIdx ? '#1976d2' : 'transparent') + ';margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div class="rpt-card-tier-name" style="font-size:14px;font-weight:600;color:#111">' + t.name + '</div><div class="rpt-card-tier-desc" style="font-size:12px;color:#1976d2;font-weight:500">' + t.label + '</div></div><div style="font-size:12px;color:#666;line-height:1.5">' + t.desc + '</div></div>').join('')}
           </div>
         </div>
         <div class="card">
@@ -289,7 +333,7 @@
           ${r.fields.map(f => '<input class="input" id="field_' + f.key + '" placeholder="' + f.placeholder + '" style="margin-top:8px;width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:13px" />').join('')}
         </div>
         <div class="bottom-bar">
-          <div style="flex:1">合计 <span class="price-big">${tier.aic} AIC</span></div>
+          <div style="flex:1"></div>
           <button class="btn" id="orderBtn"><i data-lucide="shopping-cart"></i>立即下单</button>
         </div>
       `;
@@ -385,20 +429,27 @@
   register('vas', () => {
     setNav('第三方增值服务');
     const s = Store.get();
+    const isSvip = s.currentUser.svipExpireAt > Date.now();
     $page.innerHTML = `
       <div style="padding:0 12px">
+        ${!isSvip ? `<div class="card" style="text-align:center;background:linear-gradient(135deg,#FFF9E6,#FFF3CD);border:1px solid #E6C93F;margin-bottom:12px">
+          <div style="display:flex;align-items:center;justify-content:center;gap:6px">
+            <i data-lucide="crown" style="width:18px;height:18px;color:#D4AF37"></i>
+            <span style="font-size:13px;font-weight:600;color:#8B6914">SVIP 专属服务</span>
+          </div>
+          <div style="font-size:12px;color:#A68A2E;margin-top:4px">开通 SVIP 尊享版即可免费使用以下全部增值服务</div>
+          <button class="btn sm" id="goSvip" style="margin-top:8px;background:linear-gradient(135deg,#D4AF37,#F4E4C1);color:#1A0F2E;border:none">立即开通</button>
+        </div>` : ''}
         ${s.vasServices.filter(v => v.status === 'on').map(v => `
           <div class="card" data-vid="${v.id}">
-            <div class="title">${U.escapeHtml(v.name)}</div>
+            <div class="title">${U.escapeHtml(v.name)}${isSvip ? ' <span class="tag green" style="font-size:11px">SVIP免费</span>' : ' <span class="tag" style="font-size:11px;background:#D4AF37;color:#fff"><i data-lucide="crown" style="width:10px;height:10px;vertical-align:middle"></i> SVIP专属</span>'}</div>
             <div class="desc" style="margin-top:6px">${U.escapeHtml(v.desc)}</div>
-            <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
-              <div style="font-size:12px;color:#999">预估 <span class="price-big">${(v.estTokenMin/1000).toFixed(0)}K ~ ${(v.estTokenMax/1000).toFixed(0)}K</span> Token</div>
-              <button class="btn sm" data-vid="${v.id}"><i data-lucide="message-circle"></i>咨询/订购</button>
-            </div>
           </div>
         `).join('')}
       </div>
     `;
+    const goSvipBtn = document.getElementById('goSvip');
+    if (goSvipBtn) goSvipBtn.onclick = () => go('svipPlans');
     $page.querySelectorAll('[data-vid]').forEach(el =>
       el.addEventListener('click', () => go('vasDetail', { id: el.dataset.vid }))
     );
@@ -414,7 +465,6 @@
         <div class="desc" style="margin-top:8px">${U.escapeHtml(v.desc)}</div>
         <div class="kv"><div class="k">服务商</div><div class="v">${U.escapeHtml(v.vendor)}</div></div>
         <div class="kv"><div class="k">联系方式</div><div class="v">${U.escapeHtml(v.contact)}</div></div>
-        <div class="kv"><div class="k">预估Token</div><div class="v price-big">${(v.estTokenMin/1000).toFixed(0)}K ~ ${(v.estTokenMax/1000).toFixed(0)}K</div></div>
       </div>
       <div class="card">
         <div class="title">提交咨询/订购需求</div>
@@ -723,8 +773,6 @@
     setNav('我的');
     const s = Store.get();
     const u = s.currentUser;
-    const orders = s.orders.filter(o => o.userId === u.id);
-    const purchased = s.purchasedReports.length;
     const favs = s.policyFavs.length;
     const isSvip = u.svipExpireAt > Date.now();
     const isVip = u.vipLevel === 'vip' && !isSvip;
@@ -740,12 +788,6 @@
         <div class="badge">${u.authStatus === 'verified' ? '✓ 已认证' : u.authStatus === 'pending' ? '审核中' : u.authStatus === 'rejected' ? '已驳回' : '未认证'}</div>
         <i data-lucide="chevron-right" style="position:absolute;right:16px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:#999"></i>
       </div>
-      <div class="profile-stats">
-        <div class="it" data-go="orders"><div class="n">${orders.length}</div><div class="l">订单</div></div>
-        <div class="it" data-go="purchasedReports"><div class="n">${purchased}</div><div class="l">报告</div></div>
-        <div class="it" data-go="policyFavs"><div class="n">${favs}</div><div class="l">收藏政策</div></div>
-      </div>
-
       <div class="section-head">会员管理</div>
       <div class="card" style="padding:0">
         <div class="list-item" data-go="aicDetail">
@@ -769,14 +811,16 @@
             <div class="arrow">›</div>
           </div>
         `}
+        <div class="list-item" data-go="aicGrants">
+          <div class="body"><div class="t">AIC赠送记录</div><div class="d">运营后台赠送明细</div></div>
+          <div class="arrow">›</div>
+        </div>
       </div>
 
       <div class="section-head">企业服务</div>
       <div class="card" style="padding:0">
-        <div class="list-item" data-go="enterpriseInfo"><div class="body"><div class="t">企业信息</div><div class="d">基本信息、认证状态、资质文件</div></div><div class="arrow">›</div></div>
-        <div class="list-item" data-go="enterpriseQuery"><div class="body"><div class="t">企业信息查询</div><div class="d">查询企业工商基础信息，赋能经营风控</div></div><div class="arrow">›</div></div>
-        <div class="list-item" data-go="orders"><div class="body"><div class="t">订单中心</div><div class="d">报告订单、增值服务订单</div></div><div class="arrow">›</div></div>
         <div class="list-item" data-go="purchasedReports"><div class="body"><div class="t">我的报告库</div><div class="d">已购报告预览/下载</div></div><div class="arrow">›</div></div>
+        <div class="list-item" data-go="businessIntents"><div class="body"><div class="t">业务意向填报</div><div class="d">提交融资/合作意向</div></div><div class="arrow">›</div></div>
         <div class="list-item" data-go="invoiceProfiles"><div class="body"><div class="t">发票管理</div><div class="d">抬头管理、开票申请、开票记录</div></div><div class="arrow">›</div></div>
         <div class="list-item" data-go="policyFavs"><div class="body"><div class="t">政策收藏夹</div><div class="d">${favs} 条已收藏</div></div><div class="arrow">›</div></div>
       </div>
@@ -829,10 +873,60 @@
         <div class="kv"><div class="k">赠送余额</div><div class="v">${fmtAic(u.aicGiftBalance || 0)} AIC</div></div>
         ${u.aicTotalGranted > 0 ? `<div class="kv"><div class="k">累计赠送</div><div class="v">${fmtAic(u.aicTotalGranted)} AIC</div></div>` : ''}
       </div>
-      <div style="padding:12px">
-        <button class="btn block" onclick="alert('充值功能即将上线')" style="background:linear-gradient(135deg,#F97316,#EA580C);color:#FFF;border:none;padding:12px;font-size:14px"><i data-lucide="plus-circle"></i>充值</button>
+      <div style="padding:0 12px">
+        <div class="section-head">充值套餐</div>
+        ${(Store.get().vipPlans || []).filter(p => p.status !== 'off').map(p => `
+          <div class="card vip-plan-card" data-pid="${p.id}" style="cursor:pointer;border:1px solid #e8e8e8;padding:14px;margin-bottom:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div style="font-size:14px;font-weight:600;color:#111">${p.name}</div>
+                <div style="font-size:12px;color:#999;margin-top:2px">${p.desc}</div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:18px;font-weight:700;color:#EA580C">¥${p.amount}</div>
+              </div>
+            </div>
+          </div>
+        `).join('')}
       </div>
     `;
+    $page.querySelectorAll('.vip-plan-card').forEach(card => {
+      card.onclick = () => {
+        const pid = card.dataset.pid;
+        const plan = (Store.get().vipPlans || []).find(p => p.id === pid);
+        if (!plan) return;
+        signVipContract({
+          name: plan.name,
+          price: plan.amount,
+          aic: plan.aic,
+          kind: 'vip',
+        }, () => {
+          const s = Store.get();
+          const now = Date.now();
+          const contractId = Store.uid('CT');
+          const orderId = Store.uid('VIP');
+          const tradeNo = 'WX' + now;
+          s.currentUser.aicBalance += plan.aic;
+          s.currentUser.aicTotalRecharged += plan.aic;
+          if (!s.currentUser.vipLevel || s.currentUser.vipLevel === 'none') s.currentUser.vipLevel = 'vip';
+          s.vipOrders = s.vipOrders || [];
+          s.vipOrders.unshift({
+            id: orderId, kind: 'vip', userId: s.currentUser.id, user: s.currentUser.company,
+            planName: plan.name, amount: plan.amount, aic: plan.aic,
+            payStatus: 'paid', payMethod: '微信支付', tradeNo, createdAt: now, paidAt: now,
+          });
+          s.payFlows.unshift({ id: Store.uid('F'), tradeNo, orderId, amount: plan.amount, method: '微信支付', paidAt: now, source: 'callback' });
+          s.contracts.unshift({
+            id: contractId, orderId, templateId: 'CTPL3', userId: s.currentUser.id,
+            user: s.currentUser.company, signedAt: now, sealed: true,
+          });
+          Store.log('AIC充值', `充值 ${plan.amount} 元，到账 ${plan.aic} AIC`, s.currentUser.company);
+          Store.set(s);
+          toast(`充值成功！到账 ${plan.aic} AIC`);
+          setTimeout(() => reset('aicDetail'), 600);
+        });
+      };
+    });
     if (window.lucide) lucide.createIcons();
   });
 
@@ -849,29 +943,55 @@
         ${isSvip ? `<div style="margin-top:12px;font-size:14px;color:#D4AF37;font-weight:600">到期时间：${U.fmtDate(u.svipExpireAt, false)}</div>` : ''}
       </div>
       <div style="padding:0 12px">
-        <div class="card" style="border:1px solid #D4AF37;text-align:center">
+        <div class="card svip-plan-card" data-name="SVIP 月卡" data-price="299" data-duration="30" style="border:1px solid #D4AF37;text-align:center;cursor:pointer">
           <div style="font-size:13px;color:#888;margin-bottom:4px">月卡</div>
           <div style="font-size:24px;font-weight:700;color:#111">¥299</div>
           <div style="font-size:12px;color:#999;margin-top:2px">30天有效</div>
         </div>
-        <div class="card" style="border:1px solid #D4AF37;text-align:center">
+        <div class="card svip-plan-card" data-name="SVIP 季卡" data-price="799" data-duration="90" style="border:1px solid #D4AF37;text-align:center;cursor:pointer">
           <div style="font-size:13px;color:#888;margin-bottom:4px">季卡 <span class="tag orange">推荐</span></div>
           <div style="font-size:24px;font-weight:700;color:#111">¥799</div>
           <div style="font-size:12px;color:#999;margin-top:2px">90天有效 · 省 ¥98</div>
         </div>
-        <div class="card" style="border:1px solid #D4AF37;text-align:center">
+        <div class="card svip-plan-card" data-name="SVIP 年卡" data-price="2599" data-duration="365" style="border:1px solid #D4AF37;text-align:center;cursor:pointer">
           <div style="font-size:13px;color:#888;margin-bottom:4px">年卡</div>
           <div style="font-size:24px;font-weight:700;color:#111">¥2,599</div>
           <div style="font-size:12px;color:#999;margin-top:2px">365天有效 · 省 ¥989</div>
         </div>
       </div>
-      <div style="padding:12px">
-        <button class="btn block" id="buySvip" style="background:linear-gradient(135deg,#D4AF37,#F4E4C1);color:#1A0F2E;border:none;padding:12px;font-size:14px;font-weight:700">
-          <i data-lucide="crown"></i>${isSvip ? '续费 SVIP' : '立即开通 SVIP'}
-        </button>
-      </div>
     `;
-    document.getElementById('buySvip').onclick = () => toast('SVIP 购买功能即将上线');
+    const handleBuy = (planName, price, duration) => {
+      signVipContract({ name: planName, price, duration, kind: 'svip' }, () => {
+        const s = Store.get();
+        const now = Date.now();
+        const contractId = Store.uid('CT');
+        const orderId = Store.uid('SVP');
+        const tradeNo = 'WX' + now;
+        const currentExpire = s.currentUser.svipExpireAt > now ? s.currentUser.svipExpireAt : now;
+        s.currentUser.svipExpireAt = currentExpire + duration * 86400000;
+        s.svipOrders = s.svipOrders || [];
+        s.svipOrders.unshift({
+          id: orderId, kind: 'svip', userId: s.currentUser.id, user: s.currentUser.company,
+          planName, amount: price, duration, payStatus: 'paid', payMethod: '微信支付',
+          tradeNo, createdAt: now, paidAt: now, effectiveTo: s.currentUser.svipExpireAt,
+        });
+        s.payFlows.unshift({ id: Store.uid('F'), tradeNo, orderId, amount: price, method: '微信支付', paidAt: now, source: 'callback' });
+        s.contracts.unshift({
+          id: contractId, orderId, templateId: 'CTPL4', userId: s.currentUser.id,
+          user: s.currentUser.company, signedAt: now, sealed: true,
+        });
+        Store.log('SVIP开通', `购买 ${planName}，有效期至 ${new Date(s.currentUser.svipExpireAt).toLocaleDateString('zh-CN')}`, s.currentUser.company);
+        Store.set(s);
+        toast(`恭喜！${planName} 已开通`);
+        setTimeout(() => reset('svipPlans'), 600);
+      });
+    };
+    $page.querySelectorAll('.svip-plan-card').forEach(card => {
+      card.onclick = () => {
+        const { name, price, duration } = card.dataset;
+        handleBuy(name, parseInt(price), parseInt(duration));
+      };
+    });
     if (window.lucide) lucide.createIcons();
   });
 
@@ -1270,6 +1390,68 @@
       Store.reset(); toast('已重置'); setTimeout(() => reset('home'), 400);
     };
     $page.querySelectorAll('.list-item:not(#resetBtn)').forEach(el => el.onclick = () => toast('演示项'));
+  });
+
+  // ---------- 页面：AIC赠送记录 ----------
+  register('aicGrants', () => {
+    setNav('AIC赠送记录');
+    const s = Store.get();
+    const grants = (s.aicGrants || []).filter(g => g.userId === s.currentUser.id);
+    $page.innerHTML = `
+      <div class="card" style="text-align:center;padding:20px">
+        <div style="font-size:13px;color:#999">累计获赠 AIC</div>
+        <div style="font-size:32px;font-weight:700;color:#f57c00;margin-top:4px">${grants.reduce((sum, g) => sum + (g.amount || 0), 0).toFixed(1)}</div>
+      </div>
+      <div class="section-head">赠送明细</div>
+      <div class="card" style="padding:0">
+        ${grants.length ? grants.sort((a, b) => b.grantedAt - a.grantedAt).map(g => `
+          <div class="list-item">
+            <div class="body">
+              <div class="t">+${(g.amount || 0).toFixed(1)} AIC</div>
+              <div class="d">${g.note || '平台赠送'} · ${U.fmtDate(g.grantedAt, false)}</div>
+            </div>
+          </div>
+        `).join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无赠送记录</div></div></div>'}
+      </div>
+    `;
+  });
+
+  // ---------- 页面：业务意向填报 ----------
+  register('businessIntents', () => {
+    setNav('业务意向填报');
+    const render = () => {
+      $page.innerHTML = `
+        <div class="section-head">新增意向</div>
+        <div class="card">
+          <div class="field"><label>银行名称</label><input class="input" id="biOrg" placeholder="如：招商银行武汉分行"/></div>
+          <div class="field"><label>到期金额（万元）</label><input class="input" type="number" id="biAmt" placeholder="如：500"/></div>
+          <div class="field"><label>到期日</label><input class="input" type="date" id="biExpire"/></div>
+          <button class="btn block" id="biSubmit" style="background:#1976d2;color:#fff;border:none;padding:12px;font-size:14px;margin-top:8px">提交意向</button>
+        </div>
+      `;
+      document.getElementById('biSubmit').onclick = () => {
+        const orgName = (document.getElementById('biOrg').value || '').trim();
+        const amtVal = parseFloat((document.getElementById('biAmt').value || '').trim());
+        const expireDate = (document.getElementById('biExpire').value || '').trim();
+        if (!orgName) { toast('请输入银行名称'); return; }
+        const ss = Store.get();
+        ss.businessIntents = ss.businessIntents || [];
+        ss.businessIntents.unshift({
+          id: Store.uid('BI'),
+          userId: ss.currentUser.id,
+          company: ss.currentUser.company,
+          orgName,
+          amount: isNaN(amtVal) ? 0 : Math.round(amtVal * 10000),
+          expireDate: expireDate ? new Date(expireDate).getTime() : null,
+          createdAt: Date.now(),
+        });
+        Store.log('业务意向填报', `${orgName}${amtVal > 0 ? ' ' + amtVal + '万元' : ''}`, ss.currentUser.company);
+        Store.set(ss);
+        toast('提交成功');
+        render();
+      };
+    };
+    render();
   });
 
   // ==================== 登录页 ====================
