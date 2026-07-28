@@ -5,6 +5,7 @@
   <title>企融通 - 运营后台</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="layout">
@@ -15,7 +16,13 @@
     <main class="main">
       <div class="topbar">
         <div class="crumb" id="crumb"></div>
-        <div class="acc"><i data-lucide="user"></i> admin</div>
+        <div class="acc" id="adminInfo">
+          <i data-lucide="user"></i>
+          <span id="adminName">admin</span>
+          <span class="logout" id="logoutBtn" title="退出登录">
+            <i data-lucide="log-out"></i>
+          </span>
+        </div>
         <div class="reset" id="resetBtn">重置演示数据</div>
       </div>
       <div class="content" id="content"></div>
@@ -30,8 +37,8 @@
   </div>
   <div class="toast" id="toast"></div>
 
-  <script src="../shared/store.js"></script>
+  <script src="../shared/store.js?v=2"></script>
   <script src="../shared/utils.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

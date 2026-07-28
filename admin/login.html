@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企融通 - 运营后台登录</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 420px;
+      padding: 40px;
+    }
+    .login-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .login-header h1 {
+      font-size: 28px;
+      color: #333;
+      margin-bottom: 8px;
+    }
+    .login-header p {
+      font-size: 14px;
+      color: #999;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    .form-group input {
+      width: 100%;
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    .btn-login {
+      width: 100%;
+      height: 44px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      margin-top: 8px;
+    }
+    .btn-login:hover {
+      opacity: 0.9;
+    }
+    .btn-login:active {
+      opacity: 0.8;
+    }
+    .error-msg {
+      background: #fff3f3;
+      border: 1px solid #ffcdd2;
+      color: #d32f2f;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    .error-msg.show {
+      display: block;
+    }
+    .test-accounts {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 1px solid #eee;
+    }
+    .test-accounts h3 {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 12px;
+    }
+    .test-account-item {
+      background: #f5f5f5;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .test-account-item:hover {
+      background: #e8f4ff;
+    }
+    .test-account-item strong {
+      color: #333;
+      display: block;
+      margin-bottom: 4px;
+    }
+    .test-account-item span {
+      color: #999;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-header">
+      <h1>企融通运营后台</h1>
+      <p>Enterprise Financing Platform Admin</p>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="username">用户名</label>
+        <input type="text" id="username" placeholder="请输入用户名" autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label for="password">密码</label>
+        <input type="password" id="password" placeholder="请输入密码" autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn-login">登录</button>
+    </form>
+
+    <div class="test-accounts">
+      <h3>测试账号（点击快速填充）</h3>
+      <div class="test-account-item" data-username="admin" data-password="admin123">
+        <strong>超级管理员</strong>
+        <span>admin / admin123 - 全部权限</span>
+      </div>
+      <div class="test-account-item" data-username="operator1" data-password="op123456">
+        <strong>运营专员</strong>
+        <span>operator1 / op123456 - 部分运营权限</span>
+      </div>
+      <div class="test-account-item" data-username="finance1" data-password="fin123456">
+        <strong>财务专员</strong>
+        <span>finance1 / fin123456 - 财务相关权限</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/store.js?v=3"></script>
+  <script src="login.js"></script>
+</body>
+</html>
