@@ -179,7 +179,7 @@
         </div>
         <div class="tool-item" data-go="vas">
           <div class="tool-icon green"><i data-lucide="wrench"></i></div>
-          <div class="tool-label">增值服务</div>
+          <div class="tool-label">服务</div>
         </div>
         <div class="tool-item" data-go="policy">
           <div class="tool-icon orange"><i data-lucide="landmark"></i></div>
@@ -191,7 +191,7 @@
         </div>
       </div>
 
-      ${anns.length > 1 ? '<div class="banner banner-scroll" style="margin-top:16px"><div class="t"><i data-lucide="megaphone" style="width:14px;height:14px;vertical-align:middle"></i> 平台公告</div><div class="banner-ann-wrap"><div class="banner-ann-list">' + anns.map(a => '<div class="banner-ann-item">' + U.escapeHtml(a.title) + '</div>').join('') + '</div></div></div>' : (anns.length === 1 ? '<div class="banner" style="margin-top:16px"><div class="t"><i data-lucide="megaphone" style="width:14px;height:14px;vertical-align:middle"></i> 平台公告</div><div>' + U.escapeHtml(anns[0].title) + '</div></div>' : '')}
+      ${anns.length > 1 ? '<div class="banner banner-scroll" style="margin-top:16px"><div class="t"><i data-lucide="megaphone" style="width:14px;height:14px;vertical-align:middle"></i> 平台公告</div><div class="banner-ann-wrap"><div class="banner-ann-list">' + anns.map(a => '<div class="banner-ann-item">' + U.escapeHtml(a.content) + '</div>').join('') + '</div></div></div>' : (anns.length === 1 ? '<div class="banner" style="margin-top:16px"><div class="t"><i data-lucide="megaphone" style="width:14px;height:14px;vertical-align:middle"></i> 平台公告</div><div>' + U.escapeHtml(anns[0].title) + '</div></div>' : '')}
 
       <div class="section-head">最新政策 <span class="more" data-go="policy">全部 &rsaquo;</span></div>
       <div style="padding:0 12px">
@@ -213,9 +213,8 @@
     if ($bannerList) {
       const items = $bannerList.querySelectorAll('.banner-ann-item');
       let idx = 0;
-      const itemH = 20;
+      const itemH = 22;
       const switchInterval = 3000;
-      $bannerList.style.transition = 'transform 0.4s ease-in-out';
       setInterval(() => {
         idx = (idx + 1) % items.length;
         $bannerList.style.transform = `translateY(-${idx * itemH}px)`;
@@ -349,85 +348,34 @@
     render2();
   });
 
-  // 下单
+  // 报告购买（直接消耗 AIC）
   function placeReportOrder(r, tierIdx, target) {
     const s = Store.get();
     const tier = r.tiers[tierIdx];
-    const orderId = Store.uid('O');
-    const contractId = Store.uid('CT');
-    const tradeNo = 'WX' + Date.now();
+    if (s.currentUser.aicBalance < tier.aic) { toast('AIC余额不足，请先充值', true); return; }
     const now = Date.now();
-    const order = {
-      id: orderId, type: 'report', refId: r.id, refName: `${r.name}(${tier.name})`, spec: tier.name, tierIdx,
-      amount: tier.aic, payStatus: 'unpaid', status: 'pending',
-      userId: s.currentUser.id, user: s.currentUser.company,
-      target, createdAt: now, paidAt: null,
-      tradeNo, payMethod: 'AIC支付', contractId, invoiceId: null, note: '',
-    };
-    s.orders.unshift(order);
-    Store.log('用户下单', `订单 ${orderId} - ${order.refName}`, s.currentUser.company);
+    const contractId = Store.uid('CT');
+    // 扣减 AIC
+    s.currentUser.aicBalance -= tier.aic;
+    s.currentUser.aicTotalConsumed += tier.aic;
+    // 合同
+    const tpl = s.contractTemplates.find(t => t.forType === 'report');
+    s.contracts.unshift({ id: contractId, orderId: contractId, templateId: tpl ? tpl.id : null, userId: s.currentUser.id, user: s.currentUser.company, signedAt: now, sealed: true });
+    // 印章用一次
+    const seal = s.seals[0]; if (seal) { seal.useCount += 1; seal.lastUsedAt = now; }
+    // 已购报告
+    s.purchasedReports.unshift({ id: Store.uid('PR'), orderId: contractId, reportId: r.id, reportName: `${r.name}(${tier.name})`, target, purchasedAt: now });
+    // 报告生成记录
+    s.reportRecords.unshift({ id: Store.uid('RR'), reportId: r.id, reportName: `${r.name}(${tier.name})`, userId: s.currentUser.id, user: s.currentUser.company, target, generatedAt: now });
+    Store.log('购买报告', `${r.name}(${tier.name}) 消耗 ${tier.aic} AIC`, s.currentUser.company);
     Store.set(s);
-    go('payOrder', { id: orderId });
+    toast(`购买成功！消耗 ${tier.aic} AIC`);
+    setTimeout(() => reset('reportDetail'), 600);
   }
 
-  // 支付页
-  register('payOrder', ({ id }) => {
-    setNav('订单支付');
-    const o = Store.get().orders.find(x => x.id === id);
-    if (!o) { $page.innerHTML = '<div class="empty">订单不存在</div>'; return; }
-    $page.innerHTML = `
-      <div class="card">
-        <div class="title">${U.escapeHtml(o.refName)}</div>
-        <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-        <div class="kv"><div class="k">分析对象</div><div class="v">${U.escapeHtml(o.target || '-')}</div></div>
-        <div class="kv"><div class="k">应付AIC</div><div class="v price-big">${o.amount} AIC</div></div>
-        <div class="kv"><div class="k">支付方式</div><div class="v">AIC支付</div></div>
-      </div>
-      <div class="card">
-        <div class="title">📄 电子合同</div>
-        <div class="desc" style="margin-top:8px">本订单将自动绑定《报告购买电子合同》。下单支付即视为同意合同条款。</div>
-        <button class="btn ghost sm" id="viewCt" style="margin-top:8px"><i data-lucide="file-text"></i>查看合同</button>
-      </div>
-      <div style="padding:16px">
-        <button class="btn block" id="payBtn"><i data-lucide="credit-card"></i>确认支付 ${o.amount} AIC</button>
-      </div>
-    `;
-    document.getElementById('viewCt').onclick = () => {
-      const tpl = Store.get().contractTemplates.find(t => t.forType === 'report');
-      const content = (tpl?.content || '').replace('{{company}}', o.user).replace('{{product}}', o.refName);
-      openModal(`<pre style="white-space:pre-wrap;font-size:12px;color:#333;line-height:1.7">${U.escapeHtml(content)}</pre>
-        <button class="btn block" onclick="document.getElementById('modalMask').classList.remove('show')"><i data-lucide="book-open"></i>我已阅读</button>`, '电子合同预览');
-    };
-    document.getElementById('payBtn').onclick = () => {
-      // 模拟支付成功 + 自动签章 + 报告生成
-      const s = Store.get();
-      const idx = s.orders.findIndex(x => x.id === id);
-      if (idx < 0) return;
-      const now = Date.now();
-      s.orders[idx].payStatus = 'paid';
-      s.orders[idx].status = 'completed';
-      s.orders[idx].paidAt = now;
-      // 支付流水
-      s.payFlows.unshift({ id: Store.uid('F'), tradeNo: s.orders[idx].tradeNo, orderId: id, amount: s.orders[idx].amount, method: '微信支付', paidAt: now, source: 'callback' });
-      // 合同
-      const tpl = s.contractTemplates.find(t => t.forType === 'report');
-      s.contracts.unshift({ id: s.orders[idx].contractId, orderId: id, templateId: tpl ? tpl.id : null, userId: s.currentUser.id, user: s.currentUser.company, signedAt: now, sealed: true });
-      // 印章用一次
-      const seal = s.seals[0]; if (seal) { seal.useCount += 1; seal.lastUsedAt = now; }
-      // 已购报告
-      s.purchasedReports.unshift({ id: Store.uid('PR'), orderId: id, reportId: s.orders[idx].refId, reportName: s.orders[idx].refName, target: s.orders[idx].target, purchasedAt: now });
-      // 报告生成记录
-      s.reportRecords.unshift({ id: Store.uid('RR'), reportId: s.orders[idx].refId, reportName: s.orders[idx].refName, userId: s.currentUser.id, user: s.currentUser.company, target: s.orders[idx].target, generatedAt: now });
-      Store.log('支付成功', `订单 ${id} 已支付 ${U.fmtMoney(s.orders[idx].amount)}`, s.currentUser.company);
-      Store.set(s);
-      toast('支付成功');
-      setTimeout(() => reset('orders'), 800);
-    };
-  });
-
-  // ---------- 页面：增值服务 ----------
+  // ---------- 页面：服务 ----------
   register('vas', () => {
-    setNav('第三方增值服务');
+    setNav('服务');
     const s = Store.get();
     const isSvip = s.currentUser.svipExpireAt > Date.now();
     $page.innerHTML = `
@@ -437,7 +385,7 @@
             <i data-lucide="crown" style="width:18px;height:18px;color:#D4AF37"></i>
             <span style="font-size:13px;font-weight:600;color:#8B6914">SVIP 专属服务</span>
           </div>
-          <div style="font-size:12px;color:#A68A2E;margin-top:4px">开通 SVIP 尊享版即可免费使用以下全部增值服务</div>
+          <div style="font-size:12px;color:#A68A2E;margin-top:4px">开通 SVIP 尊享版即可免费使用以下全部服务</div>
           <button class="btn sm" id="goSvip" style="margin-top:8px;background:linear-gradient(135deg,#D4AF37,#F4E4C1);color:#1A0F2E;border:none">立即开通</button>
         </div>` : ''}
         ${s.vasServices.filter(v => v.status === 'on').map(v => `
@@ -451,13 +399,18 @@
     const goSvipBtn = document.getElementById('goSvip');
     if (goSvipBtn) goSvipBtn.onclick = () => go('svipPlans');
     $page.querySelectorAll('[data-vid]').forEach(el =>
-      el.addEventListener('click', () => go('vasDetail', { id: el.dataset.vid }))
+      el.addEventListener('click', () => {
+        if (!isSvip) { toast('请先开通 SVIP 尊享版', true); go('svipPlans'); return; }
+        go('vasDetail', { id: el.dataset.vid });
+      })
     );
   });
 
   register('vasDetail', ({ id }) => {
     setNav('服务详情');
-    const v = Store.get().vasServices.find(x => x.id === id);
+    const s = Store.get();
+    const v = s.vasServices.find(x => x.id === id);
+    const isSvip = s.currentUser.svipExpireAt > Date.now();
     if (!v) { $page.innerHTML = '<div class="empty">服务不存在</div>'; return; }
     $page.innerHTML = `
       <div class="card">
@@ -467,42 +420,26 @@
         <div class="kv"><div class="k">联系方式</div><div class="v">${U.escapeHtml(v.contact)}</div></div>
       </div>
       <div class="card">
-        <div class="title">提交咨询/订购需求</div>
+        <div class="title">提交咨询需求</div>
         <div style="margin-top:8px"><textarea class="textarea" id="reqDesc" placeholder="描述你的需求，我们会尽快联系你" style="width:100%;min-height:80px;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:13px;resize:vertical"></textarea></div>
       </div>
       <div class="bottom-bar">
-        <button class="btn ghost" id="askBtn" style="flex:1"><i data-lucide="help-circle"></i>提交咨询</button>
-        <button class="btn" id="buyBtn" style="flex:1"><i data-lucide="shopping-bag"></i>立即订购</button>
+        <button class="btn block" id="askBtn"><i data-lucide="help-circle"></i>提交咨询</button>
       </div>
     `;
     document.getElementById('askBtn').onclick = () => {
+      if (!isSvip) { toast('请先开通 SVIP 尊享版', true); go('svipPlans'); return; }
       const desc = document.getElementById('reqDesc').value.trim() || '希望了解更多服务信息';
-      const s = Store.get();
-      s.vasRequests.unshift({
+      const s2 = Store.get();
+      s2.vasRequests.unshift({
         id: Store.uid('VR'), serviceId: v.id, serviceName: v.name,
-        userId: s.currentUser.id, user: s.currentUser.company,
+        userId: s2.currentUser.id, user: s2.currentUser.company,
         desc, status: 'pending', createdAt: Date.now(),
       });
-      Store.log('用户咨询', `${v.name}：${desc}`, s.currentUser.company);
-      Store.set(s);
+      Store.log('用户咨询', `${v.name}：${desc}`, s2.currentUser.company);
+      Store.set(s2);
       toast('咨询已提交，运营会尽快联系');
       setTimeout(back, 600);
-    };
-    document.getElementById('buyBtn').onclick = () => {
-      const s = Store.get();
-      const orderId = Store.uid('VO');
-      const order = {
-        id: orderId, serviceId: v.id, serviceName: v.name,
-        userId: s.currentUser.id, user: s.currentUser.company,
-        estTokenMin: v.estTokenMin, estTokenMax: v.estTokenMax,
-        progress: 'pending', createdAt: Date.now(),
-        note: document.getElementById('reqDesc').value.trim(),
-      };
-      s.vasOrders.unshift(order);
-      Store.log('用户订购', `服务订单 ${orderId} - ${v.name}`, s.currentUser.company);
-      Store.set(s);
-      toast('订购成功，等待对接');
-      setTimeout(() => reset('orders'), 600);
     };
   });
 
@@ -512,7 +449,7 @@
     const s = Store.get();
     let region = '全部';
     let cate = '全部';
-    const regions = ['全部', '全国', '湖北'];
+    const regions = ['全部', '国家级', '湖北省'];
     const cates = ['全部', ...Array.from(new Set(s.policies.map(p => p.cate)))];
 
     const draw = () => {
@@ -530,25 +467,58 @@
       $l.querySelectorAll('[data-pid]').forEach(el =>
         el.addEventListener('click', () => go('policyDetail', { id: el.dataset.pid }))
       );
+      document.getElementById('fRegion').textContent = region === '全部' ? '地区' : region;
+      document.getElementById('fRegion').classList.toggle('on', region !== '全部');
+      document.getElementById('fCate').textContent = cate === '全部' ? '类型' : cate;
+      document.getElementById('fCate').classList.toggle('on', cate !== '全部');
+    };
+
+    const openDrawer = (type) => {
+      const items = type === 'region' ? regions : cates;
+      const cur = type === 'region' ? region : cate;
+      const $drawer = document.getElementById('filterDrawer');
+      const $backdrop = document.getElementById('filterBackdrop');
+      document.getElementById('drawerTitle').textContent = type === 'region' ? '选择地区' : '选择类型';
+      $drawer.querySelector('.drawer-body').innerHTML = items.map(item => `
+        <div class="drawer-opt ${item === cur ? 'active' : ''}" data-v="${item}">${item}</div>
+      `).join('');
+      $drawer.querySelector('.drawer-body').onclick = (e) => {
+        const opt = e.target.closest('.drawer-opt');
+        if (!opt) return;
+        if (type === 'region') region = opt.dataset.v;
+        else cate = opt.dataset.v;
+        closeDrawer();
+        draw();
+      };
+      $drawer.classList.add('show');
+      $backdrop.classList.add('show');
+    };
+
+    const closeDrawer = () => {
+      document.getElementById('filterDrawer').classList.remove('show');
+      document.getElementById('filterBackdrop').classList.remove('show');
     };
 
     $page.innerHTML = `
-      <div class="scroll-x" id="rgs">${regions.map(r => `<div class="chip ${r === '全部' ? 'active' : ''}" data-r="${r}">${r}</div>`).join('')}</div>
-      <div class="scroll-x" id="cts">${cates.map(c => `<div class="chip ${c === '全部' ? 'active' : ''}" data-c="${c}">${c}</div>`).join('')}</div>
+      <div class="filter-backdrop" id="filterBackdrop"></div>
+      <div class="filter-drawer" id="filterDrawer">
+        <div class="drawer-head">
+          <span class="drawer-title" id="drawerTitle">筛选</span>
+          <span class="drawer-close" id="drawerClose">&times;</span>
+        </div>
+        <div class="drawer-body"></div>
+      </div>
+      <div class="filter-bar">
+        <div class="filter-tag" id="fRegion">地区</div>
+        <div class="filter-tag" id="fCate">类型</div>
+      </div>
       <div style="padding:0 12px;margin-top:8px" id="pList"></div>
     `;
-    document.getElementById('rgs').addEventListener('click', (e) => {
-      const c = e.target.closest('.chip'); if (!c) return;
-      region = c.dataset.r;
-      [...e.currentTarget.children].forEach(x => x.classList.toggle('active', x.dataset.r === region));
-      draw();
-    });
-    document.getElementById('cts').addEventListener('click', (e) => {
-      const c = e.target.closest('.chip'); if (!c) return;
-      cate = c.dataset.c;
-      [...e.currentTarget.children].forEach(x => x.classList.toggle('active', x.dataset.c === cate));
-      draw();
-    });
+
+    document.getElementById('fRegion').onclick = () => openDrawer('region');
+    document.getElementById('fCate').onclick = () => openDrawer('cate');
+    document.getElementById('filterBackdrop').onclick = closeDrawer;
+    document.getElementById('drawerClose').onclick = closeDrawer;
     draw();
   });
 
@@ -575,7 +545,7 @@
       </div>
       <div class="bottom-bar">
         <button class="btn ${fav ? 'muted' : 'ghost'}" id="favBtn" style="flex:1"><i data-lucide="${fav ? 'star' : 'star'}"></i>${fav ? '已收藏' : '收藏政策'}</button>
-        <button class="btn" id="applyBtn" style="flex:1"><i data-lucide="message-square"></i>在线咨询</button>
+
       </div>
     `;
     document.getElementById('favBtn').onclick = () => {
@@ -585,7 +555,7 @@
       else { ss.policyFavs.push(p.id); toast('已收藏'); }
       Store.set(ss);
     };
-    document.getElementById('applyBtn').onclick = () => toast('客服将在 1 个工作日内联系您');
+
   });
 
   register('policyMatch', () => {
@@ -779,6 +749,7 @@
     const fmtAic = (n) => (n || 0).toLocaleString();
     $page.innerHTML = `
       <div class="profile-head" id="profileHeadCard" style="cursor:pointer">
+        <div class="profile-avatar">${U.escapeHtml(u.company).charAt(0)}</div>
         <div class="name">
           ${U.escapeHtml(u.company)}
           ${isSvip ? '<span class="tag" style="background:linear-gradient(135deg,#D4AF37,#F4E4C1);color:#1A0F2E;font-size:11px;padding:2px 8px;margin-left:6px;font-weight:700"><i data-lucide="crown" style="width:10px;height:10px;vertical-align:middle"></i> SVIP</span>' : ''}
@@ -806,22 +777,18 @@
           <div class="list-item" data-go="svipPlans">
             <div class="body">
               <div class="t" style="display:flex;align-items:center;gap:6px"><i data-lucide="crown" style="width:16px;height:16px;color:#D4AF37"></i>开通 SVIP 尊享版</div>
-              <div class="d">全部增值服务免费使用</div>
+              <div class="d">全部服务免费使用</div>
             </div>
             <div class="arrow">›</div>
           </div>
         `}
-        <div class="list-item" data-go="aicGrants">
-          <div class="body"><div class="t">AIC赠送记录</div><div class="d">运营后台赠送明细</div></div>
-          <div class="arrow">›</div>
-        </div>
       </div>
 
       <div class="section-head">企业服务</div>
       <div class="card" style="padding:0">
         <div class="list-item" data-go="purchasedReports"><div class="body"><div class="t">我的报告库</div><div class="d">已购报告预览/下载</div></div><div class="arrow">›</div></div>
         <div class="list-item" data-go="businessIntents"><div class="body"><div class="t">业务意向填报</div><div class="d">提交融资/合作意向</div></div><div class="arrow">›</div></div>
-        <div class="list-item" data-go="invoiceProfiles"><div class="body"><div class="t">发票管理</div><div class="d">抬头管理、开票申请、开票记录</div></div><div class="arrow">›</div></div>
+        <div class="list-item" data-go="invoiceProfiles"><div class="body"><div class="t">发票管理</div><div class="d">抬头管理、AIC/SVIP开票</div></div><div class="arrow">›</div></div>
         <div class="list-item" data-go="policyFavs"><div class="body"><div class="t">政策收藏夹</div><div class="d">${favs} 条已收藏</div></div><div class="arrow">›</div></div>
       </div>
 
@@ -872,6 +839,20 @@
         <div class="kv"><div class="k">累计消耗</div><div class="v">${fmtAic(u.aicTotalConsumed)} AIC</div></div>
         <div class="kv"><div class="k">赠送余额</div><div class="v">${fmtAic(u.aicGiftBalance || 0)} AIC</div></div>
         ${u.aicTotalGranted > 0 ? `<div class="kv"><div class="k">累计赠送</div><div class="v">${fmtAic(u.aicTotalGranted)} AIC</div></div>` : ''}
+      </div>
+      <div class="section-head">赠送记录</div>
+      <div class="card" style="padding:0">
+        ${(() => {
+          const grants = (Store.get().aicGrants || []).filter(g => g.userId === u.id);
+          return grants.length ? grants.sort((a, b) => b.grantedAt - a.grantedAt).map(g => `
+            <div class="list-item">
+              <div class="body">
+                <div class="t">+${(g.amount || 0).toFixed(1)} AIC</div>
+                <div class="d">${g.note || '平台赠送'} · ${U.fmtDate(g.grantedAt, false)}</div>
+              </div>
+            </div>
+          `).join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无赠送记录</div></div></div>';
+        })()}
       </div>
       <div style="padding:0 12px">
         <div class="section-head">充值套餐</div>
@@ -939,7 +920,7 @@
       <div class="card" style="text-align:center;padding:20px">
         <i data-lucide="crown" style="width:40px;height:40px;color:#D4AF37"></i>
         <div style="font-size:18px;font-weight:700;color:#111;margin-top:8px">SVIP 尊享版</div>
-        <div style="font-size:13px;color:#888;margin-top:4px">全部增值服务免费使用</div>
+        <div style="font-size:13px;color:#888;margin-top:4px">全部服务免费使用</div>
         ${isSvip ? `<div style="margin-top:12px;font-size:14px;color:#D4AF37;font-weight:600">到期时间：${U.fmtDate(u.svipExpireAt, false)}</div>` : ''}
       </div>
       <div style="padding:0 12px">
@@ -996,7 +977,7 @@
   });
 
   register('enterpriseInfo', () => {
-    setNav('企业信息', { text: '编辑', onClick: () => editEnterprise() });
+    setNav('企业信息');
     const s = Store.get();
     const u = s.currentUser;
     $page.innerHTML = `
@@ -1006,32 +987,7 @@
         <div class="kv"><div class="k">联系人</div><div class="v">${U.escapeHtml(u.contact)}</div></div>
         <div class="kv"><div class="k">手机号</div><div class="v">${U.escapeHtml(u.phone)}</div></div>
       </div>
-      <div class="card">
-        <div class="title">认证状态</div>
-        <div style="margin-top:10px">${u.authStatus === 'verified' ? '<span class="tag green">已认证</span>' : u.authStatus === 'pending' ? '<span class="tag orange">审核中</span>' : u.authStatus === 'rejected' ? '<span class="tag red">已驳回</span>' : '<span class="tag gray">未认证</span>'}</div>
-        ${u.authStatus === 'rejected' && u.authNote ? `<div class="desc" style="margin-top:8px">驳回原因：${U.escapeHtml(u.authNote)}</div>` : ''}
-        <div class="title" style="margin-top:14px">资质文件</div>
-        <div style="margin-top:8px;font-size:13px;color:#555">${u.authMaterials.length ? u.authMaterials.map(f => '📎 ' + U.escapeHtml(f)).join('<br>') : '<span style="color:#aaa">尚未上传</span>'}</div>
-        ${u.authStatus !== 'verified' ? `<button class="btn block" id="submitAuth" style="margin-top:14px"><i data-lucide="${u.authStatus === 'pending' ? 'x-circle' : 'check-circle'}"></i>${u.authStatus === 'pending' ? '撤销审核' : '提交认证'}</button>` : ''}
-      </div>
     `;
-    const sb = document.getElementById('submitAuth');
-    if (sb) sb.onclick = () => {
-      const ss = Store.get();
-      if (ss.currentUser.authStatus === 'pending') {
-        ss.currentUser.authStatus = 'unverified';
-        ss.users.find(x => x.id === ss.currentUser.id).authStatus = 'unverified';
-        Store.log('撤销认证', `${ss.currentUser.company} 撤销认证申请`, ss.currentUser.company);
-        Store.set(ss); toast('已撤销'); return;
-      }
-      ss.currentUser.authStatus = 'pending';
-      ss.currentUser.authMaterials = ['营业执照.pdf', '法人身份证.pdf'];
-      const u2 = ss.users.find(x => x.id === ss.currentUser.id);
-      if (u2) u2.authStatus = 'pending';
-      Store.log('提交认证', `${ss.currentUser.company} 提交企业认证`, ss.currentUser.company);
-      Store.set(ss);
-      toast('已提交认证，等待审核');
-    };
   });
 
   function editEnterprise() {
@@ -1054,122 +1010,6 @@
       toast('已保存');
     };
   }
-
-  // 订单中心
-  register('orders', () => {
-    setNav('订单中心');
-    const s = Store.get();
-    const orders = s.orders.filter(o => o.userId === s.currentUser.id);
-    const vasOrders = s.vasOrders.filter(o => o.userId === s.currentUser.id);
-    let tab = 'report';
-    const draw = () => {
-      const $l = document.getElementById('oList');
-      const list = tab === 'report' ? orders : vasOrders;
-      if (!list.length) { $l.innerHTML = '<div class="empty">暂无订单</div>'; return; }
-      if (tab === 'report') {
-        $l.innerHTML = list.map(o => `
-          <div class="card" data-oid="${o.id}">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start">
-              <div class="title" style="flex:1">${U.escapeHtml(o.refName)}</div>
-              ${o.payStatus === 'paid' && o.status === 'completed' ? '<span class="tag green">已完成</span>' :
-                o.payStatus === 'unpaid' && o.status !== 'cancelled' ? '<span class="tag orange">待支付</span>' :
-                o.status === 'cancelled' ? '<span class="tag gray">已取消</span>' : '<span class="tag">' + o.status + '</span>'}
-            </div>
-            <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-            <div class="kv"><div class="k">金额</div><div class="v price-big">${U.fmtMoney(o.amount)}</div></div>
-            <div class="kv"><div class="k">下单时间</div><div class="v">${U.fmtDate(o.createdAt)}</div></div>
-            ${o.payStatus === 'unpaid' && o.status !== 'cancelled' ? `<div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end"><button class="btn sm muted" data-cancel="${o.id}"><i data-lucide="x"></i>取消</button><button class="btn sm" data-pay="${o.id}"><i data-lucide="credit-card"></i>去支付</button></div>` : ''}
-            ${o.payStatus === 'paid' && !o.invoiceId ? `<div style="margin-top:8px;text-align:right"><button class="btn sm ghost" data-invoice="${o.id}"><i data-lucide="receipt"></i>申请发票</button></div>` : ''}
-          </div>
-        `).join('');
-      } else {
-        $l.innerHTML = list.map(o => `
-          <div class="card">
-            <div class="title">${U.escapeHtml(o.serviceName)}</div>
-            <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-            <div class="kv"><div class="k">金额</div><div class="v">${U.fmtMoney(o.amount)}</div></div>
-            <div class="kv"><div class="k">服务进度</div><div class="v">${({ pending: '待处理', in_progress: '进行中', completed: '已完成', closed: '已关闭' })[o.progress] || o.progress}</div></div>
-            <div class="kv"><div class="k">需求说明</div><div class="v">${U.escapeHtml(o.note || '-')}</div></div>
-          </div>
-        `).join('');
-      }
-      $l.querySelectorAll('[data-oid]').forEach(el =>
-        el.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') return; go('orderDetail', { id: el.dataset.oid }); })
-      );
-      $l.querySelectorAll('[data-pay]').forEach(b => b.onclick = (e) => { e.stopPropagation(); go('payOrder', { id: b.dataset.pay }); });
-      $l.querySelectorAll('[data-cancel]').forEach(b => b.onclick = (e) => {
-        e.stopPropagation();
-        const ss = Store.get();
-        const o = ss.orders.find(x => x.id === b.dataset.cancel);
-        if (o) { o.status = 'cancelled'; Store.log('用户取消订单', o.id, ss.currentUser.company); Store.set(ss); toast('已取消'); }
-      });
-      $l.querySelectorAll('[data-invoice]').forEach(b => b.onclick = (e) => { e.stopPropagation(); go('invoiceApply', { orderId: b.dataset.invoice }); });
-    };
-    $page.innerHTML = `
-      <div class="scroll-x" id="oTabs">
-        <div class="chip active" data-t="report">报告订单 (${orders.length})</div>
-        <div class="chip" data-t="vas">服务订单 (${vasOrders.length})</div>
-      </div>
-      <div style="padding:0 12px;margin-top:8px" id="oList"></div>
-    `;
-    document.getElementById('oTabs').addEventListener('click', (e) => {
-      const c = e.target.closest('.chip'); if (!c) return;
-      tab = c.dataset.t;
-      [...e.currentTarget.children].forEach(x => x.classList.toggle('active', x.dataset.t === tab));
-      draw();
-    });
-    draw();
-  });
-
-  register('orderDetail', ({ id }) => {
-    setNav('订单详情');
-    const s = Store.get();
-    const o = s.orders.find(x => x.id === id);
-    if (!o) { $page.innerHTML = '<div class="empty">订单不存在</div>'; return; }
-    const ct = s.contracts.find(c => c.orderId === id);
-    const inv = s.invoices.find(i => i.orderId === id);
-    const tplCt = s.contractTemplates.find(t => t.id === ct?.templateId);
-    $page.innerHTML = `
-      <div class="card">
-        <div class="title">${U.escapeHtml(o.refName)}</div>
-        <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-        <div class="kv"><div class="k">分析对象</div><div class="v">${U.escapeHtml(o.target || '-')}</div></div>
-        <div class="kv"><div class="k">金额</div><div class="v price-big">${U.fmtMoney(o.amount)}</div></div>
-        <div class="kv"><div class="k">支付状态</div><div class="v">${o.payStatus === 'paid' ? '<span class="tag green">已支付</span>' : '<span class="tag orange">未支付</span>'}</div></div>
-        <div class="kv"><div class="k">订单状态</div><div class="v">${o.status}</div></div>
-        <div class="kv"><div class="k">下单时间</div><div class="v">${U.fmtDate(o.createdAt)}</div></div>
-        ${o.paidAt ? `<div class="kv"><div class="k">支付时间</div><div class="v">${U.fmtDate(o.paidAt)}</div></div>` : ''}
-        ${o.tradeNo ? `<div class="kv"><div class="k">交易号</div><div class="v">${o.tradeNo}</div></div>` : ''}
-      </div>
-      ${ct ? `
-      <div class="card">
-        <div class="title">📄 电子合同</div>
-        <div class="kv"><div class="k">合同号</div><div class="v">${ct.id}</div></div>
-        <div class="kv"><div class="k">签署时间</div><div class="v">${U.fmtDate(ct.signedAt)}</div></div>
-        <div class="kv"><div class="k">是否盖章</div><div class="v">${ct.sealed ? '<span class="tag green">已盖章</span>' : '<span class="tag orange">未盖章</span>'}</div></div>
-        <button class="btn ghost sm" id="viewCt2" style="margin-top:8px"><i data-lucide="file-text"></i>查看合同</button>
-      </div>` : ''}
-      ${inv ? `
-      <div class="card">
-        <div class="title">🧾 发票信息</div>
-        <div class="kv"><div class="k">发票抬头</div><div class="v">${U.escapeHtml(inv.title)}</div></div>
-        <div class="kv"><div class="k">发票号</div><div class="v">${inv.no}</div></div>
-        <div class="kv"><div class="k">开票时间</div><div class="v">${U.fmtDate(inv.issuedAt)}</div></div>
-      </div>` : (o.payStatus === 'paid' ? `<div style="padding:16px"><button class="btn block" id="askInv"><i data-lucide="receipt"></i>申请开发票</button></div>` : '')}
-    `;
-    const v = document.getElementById('viewCt2');
-    if (v) v.onclick = () => {
-      const content = (tplCt?.content || '').replace('{{company}}', o.user).replace('{{product}}', o.refName);
-      openModal(`<pre style="white-space:pre-wrap;font-size:12px;color:#333;line-height:1.7">${U.escapeHtml(content)}
-
------ 已电子签章 -----
-甲方：${o.user}
-乙方：企融通 [电子章]
-时间：${U.fmtDate(ct.signedAt)}</pre>
-      <button class="btn block" onclick="document.getElementById('modalMask').classList.remove('show')"><i data-lucide="x"></i>关闭</button>`, '电子合同');
-    };
-    const ai = document.getElementById('askInv'); if (ai) ai.onclick = () => go('invoiceApply', { orderId: o.id });
-  });
 
   // 已购报告
   register('purchasedReports', () => {
@@ -1225,11 +1065,27 @@
   register('invoiceProfiles', () => {
     setNav('发票管理', { text: '+ 抬头', onClick: () => editInvoiceProfile() });
     const s = Store.get();
-    const list = s.invoiceProfiles.filter(p => p.userId === s.currentUser.id);
+    const u = s.currentUser;
+    const profiles = s.invoiceProfiles.filter(p => p.userId === u.id);
+    // 可开票记录：AIC购买 + SVIP订阅（mock数据可能在 vipOrders 中混合存放，运行时 svipOrders 独立存放）
+    const allVipOrders = (s.vipOrders || []).filter(o => o.userId === u.id && o.payStatus === 'paid');
+    const allSvipOrders = (s.svipOrders || []).filter(o => o.userId === u.id && o.payStatus === 'paid');
+    const vipPaid = allVipOrders.filter(o => o.kind !== 'svip');
+    const svipPaid = [...allVipOrders.filter(o => o.kind === 'svip'), ...allSvipOrders];
+    const invoicedIds = new Set([
+      ...s.invoiceRequests.filter(r => r.userId === u.id).map(r => r.orderId),
+      ...s.invoices.filter(i => i.userId === u.id).map(i => i.orderId),
+    ]);
+    const billable = [
+      ...vipPaid.filter(o => !invoicedIds.has(o.id)).map(o => ({ ...o, type: 'AIC充值', label: `AIC充值 - ${o.planName}` })),
+      ...svipPaid.filter(o => !invoicedIds.has(o.id)).map(o => ({ ...o, type: 'SVIP订阅', label: `SVIP订阅 - ${o.planName}` })),
+    ].sort((a, b) => b.createdAt - a.createdAt);
+    const reqs = s.invoiceRequests.filter(r => r.userId === u.id);
+    const invs = s.invoices.filter(i => i.userId === u.id);
     $page.innerHTML = `
       <div class="section-head" style="margin-top:8px">发票抬头</div>
       <div style="padding:0 12px">
-        ${list.length ? list.map(p => `
+        ${profiles.length ? profiles.map(p => `
           <div class="card">
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
               <div class="title">${U.escapeHtml(p.title)} ${p.isDefault ? '<span class="tag green">默认</span>' : ''}</div>
@@ -1242,39 +1098,114 @@
           </div>
         `).join('') : '<div class="empty">尚未添加抬头</div>'}
       </div>
+      <div class="section-head">可开票记录</div>
+      <div style="padding:0 12px">
+        ${billable.length ? billable.map(o => `
+          <div class="card" data-bill="${o.id}" data-btype="${o.type}" style="cursor:pointer">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div class="title">${U.escapeHtml(o.label)}</div>
+              <span class="tag">${o.type}</span>
+            </div>
+            <div class="kv"><div class="k">金额</div><div class="v price-big">${U.fmtMoney(o.amount)}</div></div>
+            <div class="kv"><div class="k">交易号</div><div class="v">${o.tradeNo || '-'}</div></div>
+            <div class="kv"><div class="k">支付时间</div><div class="v">${U.fmtDate(o.paidAt)}</div></div>
+            <div style="margin-top:8px;text-align:right"><button class="btn sm" data-inv="${o.id}" data-itype="${o.type}"><i data-lucide="receipt"></i>申请开票</button></div>
+          </div>
+        `).join('') : '<div class="empty">暂无可开票记录</div>'}
+      </div>
       <div class="section-head">开票申请记录</div>
-      <div style="padding:0 12px" id="invList"></div>
+      <div style="padding:0 12px">
+        ${reqs.length ? reqs.map(r => `
+          <div class="card">
+            <div class="kv"><div class="k">交易号</div><div class="v">${r.orderId}</div></div>
+            <div class="kv"><div class="k">抬头</div><div class="v">${U.escapeHtml(r.title)}</div></div>
+            <div class="kv"><div class="k">金额</div><div class="v">${U.fmtMoney(r.amount)}</div></div>
+            <div class="kv"><div class="k">状态</div><div class="v">${({ pending: '<span class="tag orange">待审核</span>', approved: '<span class="tag green">已开票</span>', rejected: '<span class="tag red">已驳回</span>' })[r.status]}</div></div>
+            ${r.note ? `<div class="kv"><div class="k">备注</div><div class="v">${U.escapeHtml(r.note)}</div></div>` : ''}
+          </div>
+        `).join('') : '<div class="empty">暂无申请</div>'}
+      </div>
       <div class="section-head">已开票记录</div>
-      <div style="padding:0 12px" id="invDoneList"></div>
+      <div style="padding:0 12px">
+        ${invs.length ? invs.map(i => `
+          <div class="card">
+            <div class="kv"><div class="k">发票号</div><div class="v">${i.no}</div></div>
+            <div class="kv"><div class="k">抬头</div><div class="v">${U.escapeHtml(i.title)}</div></div>
+            <div class="kv"><div class="k">金额</div><div class="v">${U.fmtMoney(i.amount)}</div></div>
+            <div class="kv"><div class="k">开票时间</div><div class="v">${U.fmtDate(i.issuedAt)}</div></div>
+            <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm ghost" data-mail="${i.id}"><i data-lucide="mail"></i>重发邮件</button><button class="btn sm" data-pdf="${i.id}"><i data-lucide="download"></i>下载 PDF</button></div>
+          </div>
+        `).join('') : '<div class="empty">暂无发票</div>'}
+      </div>
     `;
-    const reqs = s.invoiceRequests.filter(r => r.userId === s.currentUser.id);
-    const invs = s.invoices.filter(i => i.userId === s.currentUser.id);
-    document.getElementById('invList').innerHTML = reqs.length ? reqs.map(r => `
-      <div class="card">
-        <div class="kv"><div class="k">订单</div><div class="v">${r.orderId}</div></div>
-        <div class="kv"><div class="k">抬头</div><div class="v">${U.escapeHtml(r.title)}</div></div>
-        <div class="kv"><div class="k">金额</div><div class="v">${U.fmtMoney(r.amount)}</div></div>
-        <div class="kv"><div class="k">状态</div><div class="v">${({ pending: '<span class="tag orange">待审核</span>', approved: '<span class="tag green">已开票</span>', rejected: '<span class="tag red">已驳回</span>' })[r.status]}</div></div>
-        ${r.note ? `<div class="kv"><div class="k">备注</div><div class="v">${U.escapeHtml(r.note)}</div></div>` : ''}
-      </div>
-    `).join('') : '<div class="empty">暂无申请</div>';
-    document.getElementById('invDoneList').innerHTML = invs.length ? invs.map(i => `
-      <div class="card">
-        <div class="kv"><div class="k">发票号</div><div class="v">${i.no}</div></div>
-        <div class="kv"><div class="k">抬头</div><div class="v">${U.escapeHtml(i.title)}</div></div>
-        <div class="kv"><div class="k">金额</div><div class="v">${U.fmtMoney(i.amount)}</div></div>
-        <div class="kv"><div class="k">开票时间</div><div class="v">${U.fmtDate(i.issuedAt)}</div></div>
-        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm ghost" data-mail="${i.id}"><i data-lucide="mail"></i>重发邮件</button><button class="btn sm" data-pdf="${i.id}"><i data-lucide="download"></i>下载 PDF</button></div>
-      </div>
-    `).join('') : '<div class="empty">暂无发票</div>';
     $page.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editInvoiceProfile(b.dataset.edit));
     $page.querySelectorAll('[data-default]').forEach(b => b.onclick = () => {
       const ss = Store.get();
       ss.invoiceProfiles.forEach(p => { if (p.userId === ss.currentUser.id) p.isDefault = (p.id === b.dataset.default); });
       Store.set(ss); toast('已设为默认');
     });
+    $page.querySelectorAll('[data-inv]').forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      go('invoiceApply', { transId: b.dataset.inv, transType: b.dataset.itype });
+    });
     $page.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => toast('已发送至邮箱'));
     $page.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => toast('PDF 已开始下载'));
+  });
+
+  register('invoiceApply', ({ transId, transType }) => {
+    setNav('申请开发票');
+    const s = Store.get();
+    const u = s.currentUser;
+    // 查找交易记录（可能在 vipOrders 或 svipOrders 中）
+    const pool = transType === 'SVIP订阅'
+      ? [...(s.vipOrders || []).filter(o => o.kind === 'svip'), ...(s.svipOrders || [])]
+      : (s.vipOrders || []).filter(o => o.kind !== 'svip');
+    const txn = pool.find(x => x.id === transId);
+    if (!txn) { $page.innerHTML = '<div class="empty">记录不存在</div>'; return; }
+    const profiles = s.invoiceProfiles.filter(p => p.userId === u.id);
+    let pickedId = (profiles.find(p => p.isDefault) || profiles[0])?.id;
+    const draw = () => {
+      $page.innerHTML = `
+        <div class="card">
+          <div class="title">${U.escapeHtml(transType)}</div>
+          <div class="kv"><div class="k">套餐</div><div class="v">${U.escapeHtml(txn.planName)}</div></div>
+          <div class="kv"><div class="k">交易号</div><div class="v">${txn.tradeNo || txn.id}</div></div>
+          <div class="kv"><div class="k">开票金额</div><div class="v price-big">${U.fmtMoney(txn.amount)}</div></div>
+          <div class="kv"><div class="k">支付时间</div><div class="v">${U.fmtDate(txn.paidAt)}</div></div>
+        </div>
+        <div class="section-head">选择发票抬头</div>
+        <div style="padding:0 12px">
+          ${profiles.map(p => `
+            <div class="card" style="border:1px solid ${pickedId === p.id ? '#4a6cf7' : 'transparent'}" data-pid="${p.id}">
+              <div class="title">${U.escapeHtml(p.title)} ${p.isDefault ? '<span class="tag green">默认</span>' : ''}</div>
+              <div class="kv"><div class="k">税号</div><div class="v">${U.escapeHtml(p.taxNo)}</div></div>
+            </div>
+          `).join('')}
+          ${!profiles.length ? '<div class="empty">请先在「发票管理」添加抬头</div>' : ''}
+        </div>
+        <div class="field"><label>接收邮箱</label><input class="input" id="iemail" placeholder="邮箱（接收电子发票）" /></div>
+        <div class="bottom-bar"><button class="btn block" id="submitInv"><i data-lucide="send"></i>提交申请</button></div>
+      `;
+      $page.querySelectorAll('[data-pid]').forEach(c => c.onclick = () => { pickedId = c.dataset.pid; draw(); });
+      document.getElementById('submitInv').onclick = () => {
+        if (!pickedId) { toast('请选择抬头'); return; }
+        const email = document.getElementById('iemail').value.trim();
+        if (!email) { toast('请填写邮箱'); return; }
+        const ss = Store.get();
+        const p = ss.invoiceProfiles.find(x => x.id === pickedId);
+        const req = {
+          id: Store.uid('IR'), orderId: txn.id, userId: ss.currentUser.id, user: ss.currentUser.company,
+          title: p.title, taxNo: p.taxNo, amount: txn.amount, email, status: 'pending',
+          createdAt: Date.now(), note: `${transType} - ${txn.planName}`,
+        };
+        ss.invoiceRequests.unshift(req);
+        Store.log('开票申请', `${transType} ${txn.planName} 金额 ${txn.amount}`, ss.currentUser.company);
+        Store.set(ss);
+        toast('已提交，等待审核');
+        setTimeout(back, 600);
+      };
+    };
+    draw();
   });
 
   function editInvoiceProfile(id) {
@@ -1304,55 +1235,6 @@
       Store.set(ss); closeModal(); toast('已保存');
     };
   }
-
-  register('invoiceApply', ({ orderId }) => {
-    setNav('申请开发票');
-    const s = Store.get();
-    const o = s.orders.find(x => x.id === orderId);
-    if (!o) { $page.innerHTML = '<div class="empty">订单不存在</div>'; return; }
-    const profiles = s.invoiceProfiles.filter(p => p.userId === s.currentUser.id);
-    let pickedId = (profiles.find(p => p.isDefault) || profiles[0])?.id;
-    const draw = () => {
-      $page.innerHTML = `
-        <div class="card">
-          <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-          <div class="kv"><div class="k">商品</div><div class="v">${U.escapeHtml(o.refName)}</div></div>
-          <div class="kv"><div class="k">开票金额</div><div class="v price-big">${U.fmtMoney(o.amount)}</div></div>
-        </div>
-        <div class="section-head">选择发票抬头</div>
-        <div style="padding:0 12px">
-          ${profiles.map(p => `
-            <div class="card" style="border:1px solid ${pickedId === p.id ? '#4a6cf7' : 'transparent'}" data-pid="${p.id}">
-              <div class="title">${U.escapeHtml(p.title)} ${p.isDefault ? '<span class="tag green">默认</span>' : ''}</div>
-              <div class="kv"><div class="k">税号</div><div class="v">${U.escapeHtml(p.taxNo)}</div></div>
-            </div>
-          `).join('')}
-          ${!profiles.length ? '<div class="empty">请先在「我的-发票管理」添加抬头</div>' : ''}
-        </div>
-        <div class="field"><label>接收邮箱</label><input class="input" id="iemail" placeholder="邮箱（接收电子发票）" /></div>
-        <div class="bottom-bar"><button class="btn block" id="submitInv"><i data-lucide="send"></i>提交申请</button></div>
-      `;
-      $page.querySelectorAll('[data-pid]').forEach(c => c.onclick = () => { pickedId = c.dataset.pid; draw(); });
-      document.getElementById('submitInv').onclick = () => {
-        if (!pickedId) { toast('请选择抬头'); return; }
-        const email = document.getElementById('iemail').value.trim();
-        if (!email) { toast('请填写邮箱'); return; }
-        const ss = Store.get();
-        const p = ss.invoiceProfiles.find(x => x.id === pickedId);
-        const req = {
-          id: Store.uid('IR'), orderId: o.id, userId: ss.currentUser.id, user: ss.currentUser.company,
-          title: p.title, taxNo: p.taxNo, amount: o.amount, email, status: 'pending',
-          createdAt: Date.now(), note: '',
-        };
-        ss.invoiceRequests.unshift(req);
-        Store.log('开票申请', `订单 ${o.id} 申请开票`, ss.currentUser.company);
-        Store.set(ss);
-        toast('已提交，等待审核');
-        setTimeout(back, 600);
-      };
-    };
-    draw();
-  });
 
   // 安全
   register('security', () => {
@@ -1393,29 +1275,6 @@
   });
 
   // ---------- 页面：AIC赠送记录 ----------
-  register('aicGrants', () => {
-    setNav('AIC赠送记录');
-    const s = Store.get();
-    const grants = (s.aicGrants || []).filter(g => g.userId === s.currentUser.id);
-    $page.innerHTML = `
-      <div class="card" style="text-align:center;padding:20px">
-        <div style="font-size:13px;color:#999">累计获赠 AIC</div>
-        <div style="font-size:32px;font-weight:700;color:#f57c00;margin-top:4px">${grants.reduce((sum, g) => sum + (g.amount || 0), 0).toFixed(1)}</div>
-      </div>
-      <div class="section-head">赠送明细</div>
-      <div class="card" style="padding:0">
-        ${grants.length ? grants.sort((a, b) => b.grantedAt - a.grantedAt).map(g => `
-          <div class="list-item">
-            <div class="body">
-              <div class="t">+${(g.amount || 0).toFixed(1)} AIC</div>
-              <div class="d">${g.note || '平台赠送'} · ${U.fmtDate(g.grantedAt, false)}</div>
-            </div>
-          </div>
-        `).join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无赠送记录</div></div></div>'}
-      </div>
-    `;
-  });
-
   // ---------- 页面：业务意向填报 ----------
   register('businessIntents', () => {
     setNav('业务意向填报');

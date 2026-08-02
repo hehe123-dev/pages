@@ -104,8 +104,6 @@
 
   // 路由权限映射表
   const routePermissions = {
-    'dashboard': 'dashboard.view',
-    'reports': 'reports.view',
     'reportRecords': 'reportRecords.view',
     'vasServices': 'vasServices.view',
     'vipPlans': 'vipPlans.view',
@@ -114,7 +112,6 @@
     'aicConsumptions': 'aicConsumptions.view',
     'refundRequests': 'refundRequests.view',
     'aicConfig': 'aicConfig.view',
-    'orders': 'orders.view',
     'payFlows': 'payFlows.view',
     'invoices': 'invoices.view',
     'signRecords': 'signRecords.view',
@@ -123,6 +120,7 @@
     'businessIntents': 'businessIntents.view',
     'opLogs': 'opLogs.view',
     'adminAccounts': 'adminAccounts.view',
+    'roles': 'roles.view',
   };
 
   // 路由
@@ -317,8 +315,8 @@
     var consumeBody = document.getElementById('dashConsumeBody');
     if (consumeBody) {
       consumeBody.innerHTML = consumeSlice.length
-        ? consumeSlice.map(function(c) { return '<tr><td>' + U.escapeHtml(c.user || '') + '</td><td>' + U.escapeHtml(c.refName || '') + '</td><td>' + (c.tokens || 0).toLocaleString() + '</td><td><span class="tag orange">-' + (c.aicCost || 0).toFixed(1) + '</span></td><td>' + U.fmtDate(c.createdAt) + '</td></tr>'; }).join('')
-        : '<tr class="empty-row"><td colspan="5">暂无消耗记录</td></tr>';
+        ? consumeSlice.map(function(c) { return '<tr><td>' + U.escapeHtml(c.user || '') + '</td><td>' + U.escapeHtml(c.refName || '') + '</td><td><span class="tag orange">-' + (c.aicCost || 0).toFixed(1) + '</span></td><td>' + U.fmtDate(c.createdAt) + '</td></tr>'; }).join('')
+        : '<tr class="empty-row"><td colspan="4">暂无消耗记录</td></tr>';
     }
     var consumePager = document.getElementById('dashConsumePager');
     if (consumePager) {
@@ -333,9 +331,8 @@
   const menuDef = [
     { grp: '概览', items: [{ id: 'dashboard', ico: 'bar-chart-3', label: '数据看板', badge: 0 }] },
     { grp: '报告与服务', items: [
-      { id: 'reports', ico: 'file-text', label: '报告库管理', badge: 0 },
-      { id: 'reportRecords', ico: 'file-check', label: '报告生成中心', badge: 0 },
-      { id: 'vasServices', ico: 'wrench', label: '增值服务管理', badge: 0 },
+      { id: 'reportRecords', ico: 'file-check', label: '报告生成记录', badge: 0 },
+      { id: 'vasServices', ico: 'wrench', label: '服务管理', badge: 0 },
     ]},
     { grp: 'VIP 余额（AIC）', items: [
       { id: 'vipPlans', ico: 'wallet', label: 'AIC 充值套餐', badge: 0 },
@@ -343,10 +340,9 @@
       { id: 'aicGrants', ico: 'gift', label: 'AIC 赠送', badge: 0 },
       { id: 'aicConsumptions', ico: 'activity', label: 'AIC 消耗统计', badge: 0 },
       { id: 'refundRequests', ico: 'undo-2', label: '退款申请', badge: 0 },
-      { id: 'aicConfig', ico: 'settings-2', label: '计费配置', badge: 0 },
+      { id: 'aicConfig', ico: 'crown', label: 'SVIP管理', badge: 0 },
     ]},
     { grp: '订单与财务', items: [
-      { id: 'orders', ico: 'shopping-cart', label: '订单管理', badge: 0 },
       { id: 'payFlows', ico: 'credit-card', label: '支付流水', badge: 0 },
       { id: 'invoices', ico: 'receipt', label: '发票管理', badge: 0 },
       { id: 'signRecords', ico: 'file-text', label: '电子合同记录', badge: 0 },
@@ -361,6 +357,7 @@
     ]},
     { grp: '系统管理', items: [
       { id: 'adminAccounts', ico: 'shield', label: '账号管理', badge: 0 },
+      { id: 'roles', ico: 'key', label: '角色管理', badge: 0 },
     ]},
   ];
 
@@ -468,12 +465,7 @@
       </div>
       <div class="stat-row">
         <div class="stat-card"><div class="l">今日消耗 AIC</div><div class="v orange">${todayConsumed.toFixed(1)}</div></div>
-        <div class="stat-card"><div class="l">VIP 余额用户</div><div class="v">${vipUsers}</div></div>
         <div class="stat-card"><div class="l">退款申请</div><div class="v ${pendingRefunds ? 'orange' : ''}">${pendingRefunds}</div></div>
-        <div class="stat-card"><div class="l">报告订单</div><div class="v">${totalOrders}</div></div>
-      </div>
-      <div class="stat-row">
-        <div class="stat-card"><div class="l">注册用户</div><div class="v blue">${totalUsers}</div></div>
         <div class="stat-card"><div class="l">已认证用户</div><div class="v">${verifiedUsers}</div></div>
         <div class="stat-card"><div class="l">待处理发票</div><div class="v orange">${pendingInv}</div></div>
       </div>
@@ -499,7 +491,7 @@
         <div class="card-block">
           <h3>最近 AIC 消耗</h3>
           <table class="tbl">
-            <thead><tr><th>用户</th><th>项目</th><th>token</th><th>AIC</th><th>时间</th></tr></thead>
+            <thead><tr><th>用户</th><th>项目</th><th>AIC</th><th>时间</th></tr></thead>
             <tbody id="dashConsumeBody"></tbody>
           </table>
           <div class="tbl-pager" id="dashConsumePager"></div>
@@ -513,7 +505,7 @@
     for (let i = 13; i >= 0; i--) {
       const t = todayZero.getTime() - i * 86400000;
       const d = new Date(t);
-      days.push({ ts: t, label: `${d.getMonth() + 1}/${d.getDate()}`, rechargeAmount: 0, rechargeAic: 0, consumeAic: 0, consumeCount: 0 });
+      days.push({ ts: t, label: `${d.getMonth() + 1}/${d.getDate()}`, rechargeAmount: 0, rechargeAic: 0, consumeAic: 0 });
     }
     const idxByTs = Object.fromEntries(days.map((d, i) => [d.ts, i]));
     vipOrders.filter(o => o.payStatus === 'paid' && o.paidAt).forEach(o => {
@@ -529,7 +521,7 @@
       const i = idxByTs[d.getTime()];
       if (i != null) {
         days[i].consumeAic += c.aicCost || 0;
-        days[i].consumeCount += 1;
+
       }
     });
 
@@ -598,18 +590,6 @@
               pointBackgroundColor: 'rgba(230, 81, 0, 1)',
               yAxisID: 'y',
             },
-            {
-              label: '调用次数',
-              data: days.map(d => d.consumeCount),
-              borderColor: 'rgba(25, 118, 210, 1)',
-              backgroundColor: 'rgba(25, 118, 210, 0.10)',
-              fill: false,
-              tension: 0.3,
-              pointRadius: 3,
-              pointBackgroundColor: 'rgba(25, 118, 210, 1)',
-              borderDash: [4, 4],
-              yAxisID: 'y1',
-            },
           ],
         },
         options: {
@@ -619,7 +599,6 @@
           plugins: { legend: { position: 'top' } },
           scales: {
             y: { beginAtZero: true, position: 'left', title: { display: true, text: 'AIC' }, grid: { color: 'rgba(0,0,0,0.05)' } },
-            y1: { beginAtZero: true, position: 'right', title: { display: true, text: '次数' }, grid: { drawOnChartArea: false }, ticks: { precision: 0 } },
           },
         },
       });
@@ -645,188 +624,6 @@
     if (cp) { cp.removeEventListener('click', pagerHandler); cp.addEventListener('click', pagerHandler); }
   });
 
-  // ---------- 页面：报告库管理 ----------
-  register('reports', () => {
-    $crumb.innerHTML = '<b>报告库管理</b>';
-    const s = Store.get();
-    const canAdd = hasPermission('reports.add');
-    const canEdit = hasPermission('reports.edit');
-    const canDelete = hasPermission('reports.delete');
-    const canToggle = hasPermission('reports.toggle');
-    const hasOp = (canEdit || canToggle || canDelete);
-    const cates = Array.from(new Set(s.reports.map(r => r.cate).filter(Boolean)));
-    $content.innerHTML = `
-      <div class="page-head"><h1>报告库管理</h1>${canAdd ? '<button class="btn" id="addR"><i data-lucide="plus"></i>新增报告</button>' : ''}</div>
-      <div class="card-block" style="margin-bottom:12px;background:#fff8e1;border:1px solid #ffe0b2">
-        <div style="display:flex;gap:8px;align-items:center;color:#bf360c;font-size:13px"><i data-lucide="layers"></i> 报告库提供 ${s.reports.length} 类专业报告 × 3 档（简易版 / 标准版 / 专家版），按量消耗 AIC，运营可调整档位参考上限。</div>
-      </div>
-      <div id="reportsView"></div>
-    `;
-    if (canAdd) document.getElementById('addR').onclick = () => editReport();
-    TableView.mount({
-      mountId: 'reportsView',
-      source: () => Store.get().reports,
-      search: { placeholder: '搜索报告名称/描述', fields: (r) => [r.name, r.desc, r.cate] },
-      filters: [
-        { id: 'status', label: '状态', options: [{ v: 'on', l: '上架' }, { v: 'off', l: '下架' }] },
-        { id: 'cate', label: '分类', options: cates.map(c => ({ v: c, l: c })) },
-      ],
-      columns: [
-        { th: '报告名称' }, { th: '分类' }, { th: '必要信息' }, { th: '档位 / 参考上限（AIC）' }, { th: '状态' },
-        ...(hasOp ? [{ th: '操作' }] : []),
-      ],
-      row: (r) => `
-        <tr>
-          <td><b>${U.escapeHtml(r.name)}</b><br><span style="font-size:12px;color:#888">${U.escapeHtml(r.desc)}</span></td>
-          <td>${U.escapeHtml(r.cate)}</td>
-          <td>${(r.fields || []).map(f => `<span class="tag" style="background:#eef;color:#1976d2;margin:2px">${U.escapeHtml(f.label)}${f.required ? ' *' : ''}</span>`).join('') || '<span style="color:#bbb">-</span>'}</td>
-          <td>${(r.tiers || []).map(t => `
-            <div class="tier-row" data-tier="${r.id}:${t.id}" onclick="toggleTier(this)" style="font-size:12px;color:#555;line-height:1.6;cursor:pointer;padding:2px 0">
-              <span class="tag ${t.id === 't1' ? 'green' : t.id === 't2' ? 'orange' : 'red'}" style="margin-right:4px">${U.escapeHtml(t.name)}</span>
-              上限 <b style="color:#e65100">${t.aic} AIC</b> · ${U.escapeHtml(t.eta)}
-              <i data-lucide="chevron-down" class="tier-arrow" style="width:12px;height:12px;vertical-align:middle;margin-left:2px;transition:transform 0.2s"></i>
-            </div>
-            <div class="tier-desc" id="tdesc-${r.id}-${t.id}">${U.escapeHtml(t.desc || '暂无说明')}</div>`).join('')}</td>
-          <td>${r.status === 'on' ? '<span class="tag green">上架</span>' : '<span class="tag gray">下架</span>'}</td>
-          ${hasOp ? `<td><div class="actions">
-            ${canEdit ? `<button class="btn sm muted" data-edit="${r.id}"><i data-lucide="pencil"></i>编辑</button>
-            <button class="btn sm muted" data-tiers="${r.id}"><i data-lucide="layers"></i>档位</button>` : ''}
-            ${canToggle ? `<button class="btn sm ${r.status === 'on' ? 'muted' : 'success'}" data-toggle="${r.id}"><i data-lucide="${r.status === 'on' ? 'eye-off' : 'eye'}"></i>${r.status === 'on' ? '下架' : '上架'}</button>` : ''}
-            ${canDelete ? `<button class="btn sm danger" data-del="${r.id}"><i data-lucide="trash-2"></i>删除</button>` : ''}
-          </div></td>` : ''}
-        </tr>
-      `,
-      empty: '未找到符合条件的报告',
-      afterDraw: (_, root) => {
-        if (canEdit) {
-          root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editReport(b.dataset.edit));
-          root.querySelectorAll('[data-tiers]').forEach(b => b.onclick = () => editReportTiers(b.dataset.tiers));
-        }
-        if (canToggle) {
-          root.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
-            const ss = Store.get();
-            const r = ss.reports.find(x => x.id === b.dataset.toggle);
-            if (r) { r.status = r.status === 'on' ? 'off' : 'on'; Store.log('切换报告状态', `${r.name} ${r.status}`, 'admin'); Store.set(ss); toast('已更新'); go('reports'); }
-          });
-        }
-        if (canDelete) {
-          root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-            const id = b.dataset.del;
-            const ss = Store.get();
-            const r = ss.reports.find(x => x.id === id);
-            if (!r) return;
-            openModal('确认删除', `<p>确定要删除报告「${U.escapeHtml(r.name)}」吗？此操作不可恢复。</p>`,
-              `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn danger" id="confirmDel">确认删除</button>`);
-            document.getElementById('confirmDel').onclick = () => {
-              ss.reports = ss.reports.filter(x => x.id !== id);
-              Store.log('删除报告', r.name, 'admin');
-              Store.set(ss); closeModal(); toast('已删除'); go('reports');
-            };
-          });
-        }
-      },
-    });
-  });
-
-  function editReport(id) {
-    const s = Store.get();
-    const r = id ? s.reports.find(x => x.id === id) : { id: '', name: '', cate: '企业报告', desc: '', icon: 'file-text', status: 'on', fields: [], tiers: [] };
-    openModal(id ? '编辑报告' : '新增报告', `
-      <div class="row">
-        <div class="field"><label>报告名称</label><input class="input" id="rn" value="${U.escapeHtml(r.name)}"/></div>
-        <div class="field"><label>分类</label><input class="input" id="rc" value="${U.escapeHtml(r.cate)}"/></div>
-        <div class="field"><label>图标 (lucide 名)</label><input class="input" id="ri" value="${U.escapeHtml(r.icon || 'file-text')}"/></div>
-      </div>
-      <div class="field"><label>描述</label><textarea class="textarea" id="rd">${U.escapeHtml(r.desc)}</textarea></div>
-      <div style="font-size:12px;color:#888;line-height:1.6">档位与必填信息：${id ? '请使用列表里的"档位"按钮单独编辑' : '保存后请前往"档位"按钮配置档位与必填字段'}</div>
-    `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveR">保存</button>`);
-    document.getElementById('saveR').onclick = () => {
-      const name = document.getElementById('rn').value.trim();
-      const desc = document.getElementById('rd').value.trim();
-      if (!name || !desc) { toast('名称和描述必填', true); return; }
-      const ss = Store.get();
-      if (id) {
-        const t = ss.reports.find(x => x.id === id);
-        Object.assign(t, { name, cate: document.getElementById('rc').value.trim(), icon: document.getElementById('ri').value.trim() || 'file-text', desc });
-        Store.log('编辑报告', name, 'admin');
-      } else {
-        ss.reports.push({
-          id: Store.uid('R'), name,
-          cate: document.getElementById('rc').value.trim(),
-          icon: document.getElementById('ri').value.trim() || 'file-text',
-          desc, status: 'on',
-          fields: [{ key: 'target', label: '目标对象', placeholder: '请输入', required: true }],
-          tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 50, eta: '5 分钟', desc: '核心指标快速概览，适合初步了解目标对象基本情况' },
-            { id: 't2', name: '标准版', label: '详细', aic: 150, eta: '30 分钟', desc: '全维度详细分析，支持多角度对比与趋势研判' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 400, eta: '2 小时', desc: '专家深度剖析，提供改进策略建议与行业最佳实践' },
-          ],
-        });
-        Store.log('新增报告', name, 'admin');
-      }
-      Store.set(ss); closeModal(); toast('已保存');
-    };
-  }
-
-  function editReportTiers(id) {
-    const ss = Store.get();
-    const r = ss.reports.find(x => x.id === id);
-    if (!r) return;
-    const tiers = r.tiers || [];
-    openModal(`${r.name} - 档位与必填信息`, `
-      <h4 style="margin:0 0 8px;color:#333">档位（AIC 为按量消耗上限参考值）</h4>
-      ${tiers.map(t => `
-        <div class="card-block" style="margin-bottom:8px">
-          <div class="row">
-            <div class="field"><label>档位 (${t.id})</label><input class="input" data-t="${t.id}" data-k="name" value="${U.escapeHtml(t.name)}"/></div>
-            <div class="field"><label>标签</label><input class="input" data-t="${t.id}" data-k="label" value="${U.escapeHtml(t.label)}"/></div>
-            <div class="field"><label>AIC 上限</label><input class="input" type="number" data-t="${t.id}" data-k="aic" value="${t.aic}"/></div>
-            <div class="field"><label>预计 ETA</label><input class="input" data-t="${t.id}" data-k="eta" value="${U.escapeHtml(t.eta)}"/></div>
-          </div>
-          <div class="field"><label>说明</label><textarea class="textarea" data-t="${t.id}" data-k="desc">${U.escapeHtml(t.desc || '')}</textarea></div>
-        </div>
-      `).join('') || '<div style="color:#888">暂未配置档位</div>'}
-
-      <h4 style="margin:14px 0 8px;color:#333">必填 / 选填字段</h4>
-      <table class="tbl">
-        <thead><tr><th>字段 key</th><th>标签</th><th>placeholder</th><th>必填</th></tr></thead>
-        <tbody>
-          ${(r.fields || []).map((f, idx) => `
-            <tr>
-              <td>${U.escapeHtml(f.key)}</td>
-              <td><input class="input" data-f="${idx}" data-k="label" value="${U.escapeHtml(f.label)}"/></td>
-              <td><input class="input" data-f="${idx}" data-k="placeholder" value="${U.escapeHtml(f.placeholder || '')}"/></td>
-              <td><input type="checkbox" data-f="${idx}" data-k="required" ${f.required ? 'checked' : ''}/></td>
-            </tr>
-          `).join('') || '<tr class="empty-row"><td colspan="4">暂无字段</td></tr>'}
-        </tbody>
-      </table>
-    `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveTiers">保存</button>`);
-    document.getElementById('saveTiers').onclick = () => {
-      const ss2 = Store.get();
-      const r2 = ss2.reports.find(x => x.id === id);
-      // 应用档位
-      $modalB.querySelectorAll('[data-t]').forEach(inp => {
-        const tid = inp.dataset.t;
-        const key = inp.dataset.k;
-        const tier = r2.tiers.find(x => x.id === tid);
-        if (!tier) return;
-        if (key === 'aic') tier[key] = +inp.value;
-        else tier[key] = inp.value.trim();
-      });
-      // 应用字段
-      $modalB.querySelectorAll('[data-f]').forEach(inp => {
-        const fi = parseInt(inp.dataset.f, 10);
-        const key = inp.dataset.k;
-        const f = r2.fields[fi];
-        if (!f) return;
-        if (key === 'required') f.required = inp.checked;
-        else f[key] = inp.value.trim();
-      });
-      Store.log('编辑报告档位', r2.name, 'admin');
-      Store.set(ss2); closeModal(); toast('已保存');
-    };
-  }
 
   function editVasService(id) {
     const s = Store.get();
@@ -861,7 +658,7 @@
     const s = Store.get();
     const u = s.users.find(x => x.id === id);
     if (!u) return;
-    const expireDate = u.vipExpireAt ? new Date(u.vipExpireAt).toISOString().slice(0, 10) : '';
+    const expireDate = u.svipExpireAt ? new Date(u.svipExpireAt).toISOString().slice(0, 10) : '';
     openModal('编辑用户', `
       <div class="field"><label>企业名称</label><input class="input" id="uc" value="${U.escapeHtml(u.company)}"/></div>
       <div class="field"><label>手机号</label><input class="input" id="up" value="${U.escapeHtml(u.phone)}"/></div>
@@ -896,200 +693,68 @@
     };
   }
 
-  // ---------- 页面：报告生成中心 ----------
+  // ---------- 页面：报告生成记录 ----------
   register('reportRecords', () => {
-    $crumb.innerHTML = '<b>报告生成中心</b>';
+    $crumb.innerHTML = '<b>报告生成记录</b>';
     $content.innerHTML = `
-      <div class="page-head"><h1>报告生成中心</h1></div>
-      <div id="reportRecPendingView"></div>
-      <div class="card-block" style="margin-top:16px">
-        <h3>已生成报告记录</h3>
-        <div id="reportRecDoneView"></div>
-      </div>
+      <div class="page-head"><h1>报告生成记录</h1></div>
+      <div id="reportRecView"></div>
     `;
 
-    const bindGenBtns = (root) => {
-      root.querySelectorAll('[data-gen]').forEach(b => b.onclick = () => openGen(b.dataset.gen));
-      root.querySelectorAll('[data-preview]').forEach(b => b.onclick = () => openPreview(b.dataset.preview));
-    };
-    const openPreview = (orderId) => {
-      const ss = Store.get();
-      const gr = (ss.generatedReports || []).find(g => g.orderId === orderId);
-      if (!gr) return;
-      openModal('报告预览', `
-        <div style="font-size:13px;line-height:1.8;color:#333">
-          <h3 style="margin:0 0 8px">${U.escapeHtml(gr.title)}</h3>
-          <div class="kv"><div class="k">分析对象</div><div class="v">${U.escapeHtml(gr.target || '-')}</div></div>
-          <div class="kv"><div class="k">生成时间</div><div class="v">${U.fmtDate(gr.generatedAt)}</div></div>
-          <div style="margin-top:12px;padding:12px;background:#f9fafb;border-radius:6px">${U.escapeHtml(gr.summary)}</div>
-        </div>
-      `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
-    };
-    const openGen = (oid) => {
-      const ss = Store.get();
-      const o = ss.orders.find(x => x.id === oid);
-      if (!o) return;
-      openModal('生成报告', `
-        <div class="field"><label>订单号</label><input class="input" value="${o.id}" disabled /></div>
-        <div class="field"><label>报告名称</label><input class="input" id="grTitle" value="${U.escapeHtml(o.refName)}" /></div>
-        <div class="field"><label>分析对象</label><input class="input" id="grTarget" value="${U.escapeHtml(o.target || '')}" /></div>
-        <div class="field"><label>报告内容摘要</label><textarea class="textarea" id="grSummary" placeholder="输入报告摘要或分析结论……"></textarea></div>
-      `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn success" id="saveGR">确认生成并上传</button>`);
-      document.getElementById('saveGR').onclick = () => {
-        const title = document.getElementById('grTitle').value.trim();
-        const target = document.getElementById('grTarget').value.trim();
-        const summary = document.getElementById('grSummary').value.trim();
-        if (!title || !summary) { toast('报告名称和摘要必填', true); return; }
-        const st = Store.get();
-        if (!st.generatedReports) st.generatedReports = [];
-        const gr = { id: Store.uid('GR'), orderId: o.id, userId: o.userId, title, target, summary, generatedAt: Date.now(), generatedBy: 'admin' };
-        st.generatedReports.unshift(gr);
-        const order = st.orders.find(x => x.id === o.id);
-        if (order) { order.reportStatus = 'ready'; order.reportFile = title + '.pdf'; }
-        const pr = st.purchasedReports.find(p => p.orderId === o.id);
-        if (pr) pr.reportStatus = 'ready';
-        Store.log('生成报告', `${title} - ${o.user}`, 'admin');
-        Store.set(st); closeModal(); toast('报告已生成并推送至用户');
-        go('reportRecords');
-      };
-    };
-
     TableView.mount({
-      mountId: 'reportRecPendingView',
-      source: () => Store.get().orders.filter(o => o.type === 'report' && o.payStatus === 'paid'),
-      search: { placeholder: '搜索订单号/用户/报告', fields: (o) => [o.id, o.user, o.refName, o.target] },
-      filters: [
-        { id: 'reportStatus', label: '报告状态', options: [
-          { v: 'ready', l: '已生成' },
-          { v: 'pending', l: '待生成' },
-        ], predicate: (o, v) => {
-          const gr = (Store.get().generatedReports || []).find(g => g.orderId === o.id);
-          const isReady = o.reportStatus === 'ready' || gr != null;
-          return v === 'ready' ? isReady : !isReady;
-        }},
-      ],
-      columns: [
-        { th: '订单号' }, { th: '报告名称' }, { th: '用户' }, { th: '分析对象' }, { th: '支付时间' }, { th: '报告状态' }, { th: '操作' },
-      ],
-      row: (o) => {
-        const gr = (Store.get().generatedReports || []).find(g => g.orderId === o.id);
-        const isReady = o.reportStatus === 'ready' || gr != null;
-        return `
-          <tr>
-            <td>${o.id}</td>
-            <td>${U.escapeHtml(o.refName)}</td>
-            <td>${U.escapeHtml(o.user)}</td>
-            <td>${U.escapeHtml(o.target || '-')}</td>
-            <td>${U.fmtDate(o.paidAt)}</td>
-            <td>${isReady ? '<span class="tag green">已生成</span>' : '<span class="tag orange">待生成</span>'}</td>
-            <td class="actions">
-              ${isReady
-                ? `<button class="btn sm muted" data-preview="${o.id}"><i data-lucide="eye"></i>查看</button>`
-                : `<button class="btn sm success" data-gen="${o.id}"><i data-lucide="file-plus"></i>生成报告</button>`
-              }
-            </td>
-          </tr>
-        `;
-      },
-      empty: '暂无待生成报告',
-      afterDraw: (_, root) => bindGenBtns(root),
-    });
-
-    TableView.mount({
-      mountId: 'reportRecDoneView',
+      mountId: 'reportRecView',
       source: () => (Store.get().generatedReports || []),
-      search: { placeholder: '搜索标题/订单号/对象', fields: (g) => [g.id, g.orderId, g.title, g.target] },
-      columns: [{ th: '报告ID' }, { th: '订单号' }, { th: '标题' }, { th: '对象' }, { th: '生成时间' }],
-      row: (g) => `
-        <tr>
-          <td>${g.id}</td>
-          <td>${g.orderId}</td>
-          <td>${U.escapeHtml(g.title)}</td>
-          <td>${U.escapeHtml(g.target || '-')}</td>
-          <td>${U.fmtDate(g.generatedAt)}</td>
-        </tr>
-      `,
-      empty: '暂无生成记录',
-    });
-  });
-
-  // ---------- 页面：订单管理 ----------
-  register('orders', () => {
-    $crumb.innerHTML = '<b>订单管理</b>';
-    $content.innerHTML = `
-      <div class="page-head"><h1>报告订单管理</h1></div>
-      <div id="ordersView"></div>
-    `;
-    TableView.mount({
-      mountId: 'ordersView',
-      source: () => Store.get().orders,
-      search: { placeholder: '搜索订单号/用户/报告', fields: (o) => [o.id, o.user, o.refName, o.target] },
-      filters: [
-        { id: 'status', label: '订单状态', options: [
-          { v: 'completed', l: '已完成' },
-          { v: 'generating', l: '报告生成中' },
-          { v: 'cancelled', l: '已取消' },
-        ], predicate: (o, v) => {
-          if (v === 'completed') return o.status === 'completed' && o.reportStatus === 'ready';
-          if (v === 'generating') return o.reportStatus === 'generating';
-          if (v === 'cancelled') return o.status === 'cancelled';
-          return true;
-        }},
-      ],
-      extraToolbar: `<button class="btn ghost" data-tv-export><i data-lucide="download"></i>导出 Excel</button>`,
+      search: { placeholder: '搜索用户/报告名称/分析对象', fields: (r) => {
+        const s = Store.get();
+        const u = s.users.find(x => x.id === r.userId);
+        return [u ? u.realName || u.phone : '', r.title, r.target];
+      }},
       columns: [
-        { th: '订单号' }, { th: '用户' }, { th: '报告' }, { th: '分析对象' }, { th: '权益方式' }, { th: '报告状态' }, { th: '下单时间' }, { th: '操作' },
+        { th: '用户名称' }, { th: '报告名称' }, { th: '分析对象' }, { th: '生成时间' }, { th: '操作' },
       ],
-      row: (o) => `
+      row: (r) => {
+        const s = Store.get();
+        const u = s.users.find(x => x.id === r.userId);
+        return `
         <tr>
-          <td>${o.id}</td>
-          <td>${U.escapeHtml(o.user)}</td>
-          <td>${U.escapeHtml(o.refName)}</td>
-          <td>${U.escapeHtml(o.target || '-')}</td>
-          <td><span class="tag" style="background:#fff3e0;color:#e65100">VIP 免费</span></td>
-          <td>${o.reportStatus === 'ready' ? '<span class="tag green">已生成</span>' : o.reportStatus === 'generating' ? '<span class="tag orange">生成中</span>' : '<span class="tag gray">' + (o.status || '-') + '</span>'}</td>
-          <td>${U.fmtDate(o.createdAt)}</td>
-          <td class="actions"><button class="btn sm muted" data-view="${o.id}">详情</button></td>
+          <td>${U.escapeHtml(u ? (u.realName || u.phone) : '-')}</td>
+          <td><b>${U.escapeHtml(r.title)}</b></td>
+          <td>${U.escapeHtml(r.target || '-')}</td>
+          <td>${U.fmtDate(r.generatedAt)}</td>
+          <td><button class="btn sm" data-view-report="${r.id}">查看详情</button></td>
         </tr>
-      `,
-      empty: '未找到符合条件的订单',
-      afterDraw: (_, root) => {
-        root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => viewOrder(b.dataset.view));
-        const exp = root.querySelector('[data-tv-export]');
-        if (exp) exp.onclick = () => toast('导出功能（演示）');
+      `;},
+      empty: '暂无报告生成记录',
+      afterDraw: () => {
+        document.querySelectorAll('[data-view-report]').forEach(btn => {
+          btn.onclick = () => {
+            const s = Store.get();
+            const r = s.generatedReports.find(x => x.id === btn.dataset.viewReport);
+            if (!r) return;
+            const u = s.users.find(x => x.id === r.userId);
+            openModal('报告详情', `
+              <div class="kv"><div class="k">报告名称</div><div class="v">${U.escapeHtml(r.title)}</div></div>
+              <div class="kv"><div class="k">分析对象</div><div class="v">${U.escapeHtml(r.target || '-')}</div></div>
+              <div class="kv"><div class="k">所属用户</div><div class="v">${U.escapeHtml(u ? (u.realName || u.phone) : '-')}</div></div>
+              <div class="kv"><div class="k">报告摘要</div><div class="v">${U.escapeHtml(r.summary || '-')}</div></div>
+              <div class="kv"><div class="k">生成时间</div><div class="v">${U.fmtDate(r.generatedAt)}</div></div>
+              <div class="kv"><div class="k">生成方式</div><div class="v">${U.escapeHtml(r.generatedBy || '-')}</div></div>
+            `);
+          };
+        });
       },
     });
   });
 
-  function viewOrder(id) {
-    const s = Store.get();
-    const o = s.orders.find(x => x.id === id);
-    if (!o) return;
-    const ct = s.contracts.find(c => c.orderId === id);
-    openModal('订单详情', `
-      <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-      <div class="kv"><div class="k">用户</div><div class="v">${U.escapeHtml(o.user)} (${o.userId})</div></div>
-      <div class="kv"><div class="k">报告</div><div class="v">${U.escapeHtml(o.refName)}</div></div>
-      <div class="kv"><div class="k">分析对象</div><div class="v">${U.escapeHtml(o.target || '-')}</div></div>
-      <div class="kv"><div class="k">权益方式</div><div class="v">VIP 会员免费</div></div>
-      <div class="kv"><div class="k">报告状态</div><div class="v">${o.reportStatus === 'ready' ? '<span class="tag green">已生成</span>' : '<span class="tag orange">生成中</span>'}</div></div>
-      <div class="kv"><div class="k">下单时间</div><div class="v">${U.fmtDate(o.createdAt)}</div></div>
-      ${o.paidAt ? `<div class="kv"><div class="k">生效时间</div><div class="v">${U.fmtDate(o.paidAt)}</div></div>` : ''}
-      ${o.tradeNo ? `<div class="kv"><div class="k">凭证号</div><div class="v">${o.tradeNo}</div></div>` : ''}
-      ${ct ? `<div class="kv"><div class="k">电子合同</div><div class="v">${ct.id} · ${U.fmtDate(ct.signedAt)} ${ct.sealed ? '<span class="tag green">已签署</span>' : '<span class="tag gray">未签署</span>'}</div></div>` : ''}
-      ${o.note ? `<div class="kv"><div class="k">备注</div><div class="v">${U.escapeHtml(o.note)}</div></div>` : ''}
-    `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
-  }
-
-  // ---------- 页面：增值服务管理 ----------
+  // ---------- 页面：服务管理 ----------
   register('vasServices', () => {
-    $crumb.innerHTML = '<b>增值服务管理</b>';
+    $crumb.innerHTML = '<b>服务管理</b>';
     const s = Store.get();
     const vendors = Array.from(new Set(s.vasServices.map(v => v.vendor).filter(Boolean)));
     $content.innerHTML = `
-      <div class="page-head"><h1>增值服务管理</h1><button class="btn" id="addVas"><i data-lucide="plus"></i>新增服务</button></div>
+      <div class="page-head"><h1>服务管理</h1><button class="btn" id="addVas"><i data-lucide="plus"></i>新增服务</button></div>
       <div class="card-block" style="margin-bottom:12px;background:#fbf6ec;border:1px solid #d7ccc8">
-        <div style="display:flex;gap:8px;align-items:center;color:#5d4037;font-size:13px"><i data-lucide="crown"></i> 第三方增值服务已全面接入 SVIP 会员权益，用户升级 SVIP 后可无限免费订购。</div>
+        <div style="display:flex;gap:8px;align-items:center;color:#5d4037;font-size:13px"><i data-lucide="crown"></i> 服务已全面接入 SVIP 会员权益，用户升级 SVIP 后可无限免费订购。</div>
       </div>
       <div id="vasView"></div>
     `;
@@ -1154,7 +819,6 @@
         search: { placeholder: '搜索申请ID/订单号/用户/抬头', fields: (r) => [r.id, r.orderId, r.user, r.title] },
         filters: [
           { id: 'status', label: '状态', options: [
-            { v: 'pending', l: '待审核' },
             { v: 'approved', l: '已开票' },
             { v: 'rejected', l: '已驳回' },
           ]},
@@ -1174,7 +838,48 @@
         `,
         empty: '暂无申请',
         afterDraw: (_, root) => {
-          root.querySelectorAll('[data-approve]').forEach(b => b.onclick = () => { approveInvoice(b.dataset.approve); go('invoices'); });
+          root.querySelectorAll('[data-approve]').forEach(b => b.onclick = () => {
+            const rid = b.dataset.approve;
+            const ss = Store.get();
+            const req = ss.invoiceRequests.find(x => x.id === rid);
+            if (!req) return;
+            const mockEmail = 'finance@' + (req.title || 'company').replace(/[（）()]/g, '').substring(0, 6) + '.com';
+            const autoNo = 'INV' + Date.now();
+            openModal('开具发票', `
+              <div class="kv"><div class="k">申请编号</div><div class="v">${req.id}</div></div>
+              <div class="kv"><div class="k">开票抬头</div><div class="v">${U.escapeHtml(req.title)}</div></div>
+              <div class="kv"><div class="k">开票金额</div><div class="v">${U.fmtMoney(req.amount)}</div></div>
+              <div class="field" style="margin-top:12px"><label>发票编号</label><input class="input" id="apInvNo" value="${autoNo}"/></div>
+              <div class="field"><label>上传发票文件</label><input type="file" class="input" id="apInvFile" accept=".pdf,.jpg,.png,.ofd" style="padding:8px"/></div>
+              <div style="font-size:11px;color:#999;margin:-4px 0 8px">支持 PDF、OFD、JPG、PNG 格式</div>
+              <div class="field"><label>发送到邮箱</label><input class="input" id="apInvEmail" placeholder="请输入用户邮箱" value="${mockEmail}"/></div>
+            `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="confirmApprove">确认开票并发送</button>`);
+            document.getElementById('confirmApprove').onclick = () => {
+              const invNo = document.getElementById('apInvNo').value.trim();
+              const fileInput = document.getElementById('apInvFile');
+              const email = document.getElementById('apInvEmail').value.trim();
+              const fileName = fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
+              if (!invNo) { toast('请输入发票编号', true); return; }
+              if (!fileName) { toast('请选择发票文件', true); return; }
+              if (!email) { toast('请输入邮箱地址', true); return; }
+              const s2 = Store.get();
+              const r2 = s2.invoiceRequests.find(x => x.id === rid);
+              if (r2) {
+                r2.status = 'approved';
+                s2.invoices.push({
+                  id: Store.uid('IV'), no: invNo, orderId: r2.orderId,
+                  userId: r2.userId, user: r2.user, title: r2.title, taxNo: r2.taxNo,
+                  amount: r2.amount, issuedAt: Date.now(), source: 'manual',
+                  invoiceFile: fileName, recipientEmail: email,
+                });
+                const o = s2.orders.find(x => x.id === r2.orderId);
+                if (o) o.invoiceId = invNo;
+                Store.log('开具发票', `${invNo} - ${r2.title} - 已发送至 ${email}`, 'admin');
+                Store.set(s2);
+              }
+              closeModal(); toast('发票已开具，已发送至 ' + email);
+            };
+          });
           root.querySelectorAll('[data-reject]').forEach(b => b.onclick = () => {
             const rid = b.dataset.reject;
             openModal('驳回开票申请', `<div class="field"><label>驳回原因</label><textarea class="textarea" id="rejectInvNote" placeholder="请填写驳回原因"></textarea></div>`,
@@ -1194,7 +899,7 @@
         mountId: 'invContent',
         source: () => Store.get().invoices,
         search: { placeholder: '搜索发票号/订单号/用户/抬头', fields: (i) => [i.no, i.orderId, i.user, i.title] },
-        columns: [{ th: '发票号' }, { th: '订单号' }, { th: '用户' }, { th: '抬头' }, { th: '金额' }, { th: '开票时间' }, { th: '操作' }],
+        columns: [{ th: '发票号' }, { th: '订单号' }, { th: '用户' }, { th: '抬头' }, { th: '金额' }, { th: '开票时间' }, { th: '发票文件' }, { th: '操作' }],
         row: (i) => `
           <tr>
             <td>${i.no}</td>
@@ -1203,10 +908,41 @@
             <td>${U.escapeHtml(i.title)}</td>
             <td>${U.fmtMoney(i.amount)}</td>
             <td>${U.fmtDate(i.issuedAt)}</td>
-            <td class="actions"><button class="btn sm muted">重发</button></td>
+            <td>${i.invoiceFile ? '<span class="tag green">' + U.escapeHtml(i.invoiceFile) + '</span>' : '<span class="tag gray">未上传</span>'}</td>
+            <td class="actions">${i.invoiceFile ? '<button class="btn sm muted" data-reup="' + i.id + '">重新上传</button>' : '<button class="btn sm" data-upload="' + i.id + '">上传发票</button>'}</td>
           </tr>
         `,
         empty: '暂无开票记录',
+        afterDraw: (_, root) => {
+          root.querySelectorAll('[data-upload], [data-reup]').forEach(b => {
+            b.onclick = () => {
+              const invId = b.dataset.upload || b.dataset.reup;
+              const isReup = !!b.dataset.reup;
+              const inv = Store.get().invoices.find(x => x.id === invId) || {};
+              const mockEmail = 'finance@' + (inv.title || 'company').replace(/[（）()]/g, '').substring(0, 6) + '.com';
+              openModal(isReup ? '重新上传发票' : '上传发票', `
+                <div class="field"><label>选择发票文件</label>
+                  <input type="file" class="input" id="invFileInput" accept=".pdf,.jpg,.png,.ofd" style="padding:8px"/>
+                </div>
+                <div style="font-size:11px;color:#999;margin:-4px 0 8px">支持 PDF、OFD、JPG、PNG 格式</div>
+                <div class="field"><label>发送到邮箱</label>
+                  <input class="input" id="invEmail" placeholder="请输入用户邮箱" value="${isReup ? (inv.recipientEmail || mockEmail) : mockEmail}"/>
+                </div>
+                <div style="font-size:11px;color:#999;margin:-4px 0 8px">上传后将自动发送发票到该邮箱</div>
+              `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveInvFile">上传并发送</button>`);
+              document.getElementById('saveInvFile').onclick = () => {
+                const fileInput = document.getElementById('invFileInput');
+                const email = document.getElementById('invEmail').value.trim();
+                const fileName = fileInput.files && fileInput.files[0] ? fileInput.files[0].name : '';
+                if (!fileName) { toast('请选择发票文件', true); return; }
+                if (!email) { toast('请输入邮箱地址', true); return; }
+                const ss = Store.get();
+                const inv2 = ss.invoices.find(x => x.id === invId);
+                if (inv2) { inv2.invoiceFile = fileName; inv2.recipientEmail = email; Store.set(ss); closeModal(); toast('发票已上传，已发送至 ' + email); }
+              };
+            };
+          });
+        },
       });
     };
     const draw = () => {
@@ -1230,56 +966,25 @@
     draw();
   });
 
-  function approveInvoice(id) {
-    const s = Store.get();
-    const req = s.invoiceRequests.find(x => x.id === id);
-    if (!req || req.status !== 'pending') return;
-    req.status = 'approved';
-    const invoiceNo = 'INV' + Date.now();
-    const now = Date.now();
-    s.invoices.push({
-      id: Store.uid('IV'), no: invoiceNo, orderId: req.orderId,
-      userId: req.userId, user: req.user, title: req.title, taxNo: req.taxNo,
-      amount: req.amount, issuedAt: now, source: req.source || 'order',
-    });
-    if (req.source === 'vip') {
-      const vo = (s.vipOrders || []).find(x => x.id === req.orderId);
-      if (vo) vo.invoiceId = invoiceNo;
-    } else {
-      const o = s.orders.find(x => x.id === req.orderId);
-      if (o) o.invoiceId = invoiceNo;
-    }
-    Store.log('开具发票', `${invoiceNo} - ${req.user}`, 'admin');
-    Store.set(s);
-    toast('发票已开具');
-  }
-
   // ---------- 页面:用户管理 ----------
   register('users', () => {
     $crumb.innerHTML = '<b>用户管理</b>';
     const s = Store.get();
     const now = Date.now();
-    const canEdit = hasPermission('users.edit');
-    const canDelete = hasPermission('users.delete');
-    const canVipAdjust = hasPermission('users.vipAdjust');
-    const canAicGrant = hasPermission('users.aicGrant');
-    const hasMember = (u) => {
-      const lv = u.vipLevel || 'none';
-      const exp = u.vipExpireAt || 0;
-      return u.authStatus === 'verified' && lv !== 'none' && exp > now;
-    };
+    const canAicGrant = hasPermission('users.view');
     const vipBadge = (u) => {
-      if (!hasMember(u)) return '-';
-      const lv = u.vipLevel || 'none';
-      const txt = lv === 'svip' ? 'SVIP' : 'VIP';
-      const cls = lv === 'svip' ? 'orange' : 'green';
-      return `<span class="tag ${cls}">${txt}</span><br><span style="font-size:11px;color:#999">至 ${U.fmtDate(u.vipExpireAt, false)}</span>`;
+      const isSvip = u.svipExpireAt && u.svipExpireAt > Date.now();
+      const isVip = u.vipLevel === 'vip';
+      if (isSvip) return `<span class="tag" style="background:linear-gradient(135deg,#D4AF37,#F4E4C1);color:#1A0F2E">SVIP</span><br><span style="font-size:11px;color:#999">至 ${U.fmtDate(u.svipExpireAt, false)}</span>`;
+      if (isVip) return '<span class="tag green">VIP</span>';
+      return '<span class="tag gray">普通用户</span>';
     };
     const aicDisplay = (u) => {
-      if (!hasMember(u)) return '-';
+      const isMember = u.authStatus === 'verified' && (u.vipLevel === 'vip' || (u.svipExpireAt && u.svipExpireAt > Date.now()));
+      if (!isMember) return '-';
       return `${(u.aicBalance || 0).toFixed(1)}${(u.aicGiftBalance || 0) > 0 ? '<br><span style="font-size:11px;color:#f57c00">含赠送 ' + (u.aicGiftBalance || 0).toFixed(1) + '</span>' : ''}`;
     };
-    const hasOp = (canEdit || canVipAdjust || canAicGrant || canDelete);
+    const hasOp = canAicGrant;
     $content.innerHTML = `
       <div class="page-head"><h1>用户管理</h1></div>
       <div id="usersView"></div>
@@ -1291,24 +996,22 @@
       filters: [
         { id: 'authStatus', label: '认证状态', options: [
           { v: 'verified', l: '已认证' },
-          { v: 'pending', l: '审核中' },
-          { v: 'rejected', l: '已驳回' },
-          { v: 'unverified', l: '未认证' },
         ]},
         { id: 'vipTier', label: '会员等级', options: [
           { v: 'svip', l: 'SVIP' },
           { v: 'vip', l: 'VIP' },
-          { v: 'none', l: '普通' },
+          { v: 'none', l: '普通用户' },
         ], predicate: (u, v) => {
-          const lv = u.vipLevel || 'none';
-          const active = u.vipExpireAt && u.vipExpireAt > Date.now();
-          if (v === 'none') return !active || lv === 'none';
-          return active && lv === v;
+          const isSvip = u.svipExpireAt && u.svipExpireAt > Date.now();
+          const isVip = u.vipLevel === 'vip';
+          if (v === 'svip') return isSvip;
+          if (v === 'vip') return isVip && !isSvip;
+          return !isVip && !isSvip;
         }},
       ],
       columns: [
         { th: '用户ID' }, { th: '企业名称' }, { th: '手机号' }, { th: '认证状态' },
-        { th: '会员等级' }, { th: 'AIC 余额' }, { th: '订单数' }, { th: '注册时间' },
+        { th: '会员等级' }, { th: 'AIC 余额' }, { th: '注册时间' },
         ...(hasOp ? [{ th: '操作' }] : []),
       ],
       row: (u) => `
@@ -1316,18 +1019,14 @@
           <td>${u.id}</td>
           <td>${U.escapeHtml(u.company)}</td>
           <td>${U.escapeHtml(u.phone)}</td>
-          <td>${({ verified: '<span class="tag green">已认证</span>', pending: '<span class="tag orange">审核中</span>', rejected: '<span class="tag red">已驳回</span>', unverified: '<span class="tag gray">未认证</span>' })[u.authStatus]}</td>
+          <td><span class="tag green">已认证</span></td>
           <td>${vipBadge(u)}</td>
           <td>${aicDisplay(u)}</td>
-          <td>${u.orderCount || 0}</td>
           <td>${U.fmtDate(u.registerAt)}</td>
-          ${hasOp ? `<td class="actions">
+          ${canAicGrant ? `<td class="actions">
             <button class="btn sm muted" data-view="${u.id}"><i data-lucide="eye"></i>查看</button>
-            ${canEdit ? `<button class="btn sm muted" data-edit="${u.id}"><i data-lucide="pencil"></i>编辑</button>` : ''}
-            ${canVipAdjust ? `<button class="btn sm" data-vip="${u.id}"><i data-lucide="crown"></i>会员调整</button>` : ''}
-            ${canAicGrant ? `<button class="btn sm" data-gift="${u.id}"><i data-lucide="gift"></i>赠送 AIC</button>` : ''}
-            ${canDelete ? `<button class="btn sm danger" data-del="${u.id}"><i data-lucide="trash-2"></i>删除</button>` : ''}
-          </td>` : ''}
+            <button class="btn sm" data-gift="${u.id}"><i data-lucide="gift"></i>赠送 AIC</button>
+          </td>` : '<td class="actions"><button class="btn sm muted" data-view="${u.id}"><i data-lucide="eye"></i>查看</button></td>'}
         </tr>
       `,
       empty: '未找到符合条件的用户',
@@ -1342,37 +1041,18 @@
             <div class="kv"><div class="k">用户ID</div><div class="v">${u.id}</div></div>
             <div class="kv"><div class="k">企业名称</div><div class="v">${U.escapeHtml(u.company)}</div></div>
             <div class="kv"><div class="k">手机号</div><div class="v">${U.escapeHtml(u.phone)}</div></div>
-            <div class="kv"><div class="k">认证状态</div><div class="v">${u.authStatus}</div></div>
+            <div class="kv"><div class="k">认证状态</div><div class="v"><span class="tag green">已认证</span></div></div>
             ${hasMembership ? `
             <div class="kv"><div class="k">会员等级</div><div class="v">${lv === 'svip' ? 'SVIP' : 'VIP'}</div></div>
-            <div class="kv"><div class="k">会员到期</div><div class="v">${U.fmtDate(u.vipExpireAt, false)}</div></div>
+            ${u.svipExpireAt && u.svipExpireAt > Date.now() ? `<div class="kv"><div class="k">SVIP到期</div><div class="v">${U.fmtDate(u.svipExpireAt, false)}</div></div>` : ''}
             <div class="kv"><div class="k">AIC 余额</div><div class="v">${(u.aicBalance || 0).toFixed(1)}</div></div>
             <div class="kv"><div class="k">其中赠送（不可退）</div><div class="v">${(u.aicGiftBalance || 0).toFixed(1)}</div></div>
             <div class="kv"><div class="k">累计赠送</div><div class="v">${(u.aicTotalGranted || 0).toFixed(1)}</div></div>
             ` : ''}
-            <div class="kv"><div class="k">订单数</div><div class="v">${u.orderCount || 0}</div></div>
             <div class="kv"><div class="k">注册时间</div><div class="v">${U.fmtDate(u.registerAt)}</div></div>
           `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
         });
-        if (canEdit) root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editUser(b.dataset.edit));
-        if (canVipAdjust) root.querySelectorAll('[data-vip]').forEach(b => b.onclick = () => adjustUserVip(b.dataset.vip));
         if (canAicGrant) root.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => grantAic(b.dataset.gift));
-        if (canDelete) {
-          root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-            const id = b.dataset.del;
-            const ss = Store.get();
-            const u = ss.users.find(x => x.id === id);
-            if (!u) return;
-            openModal('确认删除', `<p>确定要删除用户「${U.escapeHtml(u.company)}」吗？此操作不可恢复。</p>`,
-              `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn danger" id="confirmDel">确认删除</button>`);
-            document.getElementById('confirmDel').onclick = () => {
-              ss.users = ss.users.filter(x => x.id !== id);
-              Store.log('删除用户', u.company, 'admin');
-              Store.set(ss); closeModal(); toast('已删除');
-              go('users');
-            };
-          });
-        }
       },
     });
   });
@@ -1382,15 +1062,15 @@
     const s = Store.get();
     const u = s.users.find(x => x.id === id);
     if (!u) return;
-    const expireDate = u.vipExpireAt ? new Date(u.vipExpireAt).toISOString().slice(0, 10) : '';
+    const expireDate = u.svipExpireAt ? new Date(u.svipExpireAt).toISOString().slice(0, 10) : '';
     openModal('会员调整 - ' + (u.company || ''), `
-      <div class="field"><label>当前等级</label><div style="padding:6px 0;color:#666">${u.vipLevel === 'svip' ? 'SVIP' : u.vipLevel === 'vip' ? 'VIP' : '普通用户'} ${u.vipExpireAt ? '（至 ' + U.fmtDate(u.vipExpireAt, false) + '）' : ''}</div></div>
+      <div class="field"><label>当前等级</label><div style="padding:6px 0;color:#666">${u.svipExpireAt && u.svipExpireAt > Date.now() ? 'SVIP（至 ' + U.fmtDate(u.svipExpireAt, false) + '）' : u.vipLevel === 'vip' ? 'VIP（永久有效）' : '普通用户'}</div></div>
       <div class="field"><label>调整为</label><select class="select" id="adjLv">
         <option value="none" ${(!u.vipLevel || u.vipLevel === 'none') ? 'selected' : ''}>普通用户</option>
-        <option value="vip" ${u.vipLevel === 'vip' ? 'selected' : ''}>VIP</option>
-        <option value="svip" ${u.vipLevel === 'svip' ? 'selected' : ''}>SVIP</option>
+        <option value="vip" ${u.vipLevel === 'vip' && !(u.svipExpireAt && u.svipExpireAt > Date.now()) ? 'selected' : ''}>VIP（永久有效）</option>
+        <option value="svip" ${u.vipLevel === 'vip' && u.svipExpireAt && u.svipExpireAt > Date.now() ? 'selected' : ''}>SVIP（需先有VIP）</option>
       </select></div>
-      <div class="field"><label>有效期至</label><input class="input" type="date" id="adjExp" value="${expireDate}"/></div>
+      <div class="field"><label>SVIP有效期至</label><input class="input" type="date" id="adjExp" value="${expireDate}"/><div style="font-size:11px;color:#999;margin-top:4px">仅SVIP需要设置有效期，VIP为永久有效</div></div>
       <div class="field"><label>备注（可选）</label><input class="input" id="adjNote" placeholder="赠送/补发/特批等"/></div>
     `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveAdj">保存</button>`);
     document.getElementById('saveAdj').onclick = () => {
@@ -1400,11 +1080,11 @@
       const ss = Store.get();
       const t = ss.users.find(x => x.id === id);
       if (t) {
-        t.vipLevel = lv;
-        t.vipExpireAt = lv === 'none' ? 0 : (ed ? new Date(ed + 'T23:59:59').getTime() : 0);
+        t.vipLevel = lv === 'none' ? 'none' : 'vip';
+        t.svipExpireAt = lv === 'svip' ? (ed ? new Date(ed + 'T23:59:59').getTime() : 0) : 0;
         if (t.id === ss.currentUser.id) {
           ss.currentUser.vipLevel = t.vipLevel;
-          ss.currentUser.vipExpireAt = t.vipExpireAt;
+          ss.currentUser.svipExpireAt = t.svipExpireAt;
         }
         Store.log('会员调整', `${t.company} → ${lv}${note ? '（' + note + '）' : ''}`, 'admin');
       }
@@ -1446,33 +1126,70 @@
     };
   }
 
+	  // AIC 赠送页面的赠送弹窗（可选择用户）
+	  function grantAicSelect() {
+	    const s = Store.get();
+	    const eligibleUsers = s.users.filter(u => u.authStatus === 'verified');
+	    if (eligibleUsers.length === 0) { toast('暂无可赠送的用户', true); return; }
+	    const userOptions = eligibleUsers.map(u =>
+	      `<option value="${u.id}">${U.escapeHtml(u.company)} (${u.id}) - ${(u.aicBalance || 0).toFixed(1)} AIC</option>`
+	    ).join('');
+	    openModal('赠送 AIC', `
+	      <div class="field"><label>选择用户</label><select class="input" id="gUser">${userOptions}</select></div>
+	      <div class="field"><label>赠送数量（AIC）</label><input class="input" type="number" min="1" step="1" id="gAmt" placeholder="如：500"/></div>
+	      <div class="field"><label>备注（可选）</label><input class="input" id="gNote" placeholder="如：新用户欢迎礼、客诉补偿等"/></div>
+	      <div style="font-size:12px;color:#f57c00;margin-top:4px"><i data-lucide="info" style="width:16px;height:16px;vertical-align:middle"></i> 赠送的 AIC 不可退费，不涉及发票</div>
+	    `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveGrant">确认赠送</button>`);
+	    document.getElementById('saveGrant').onclick = () => {
+	      const userId = document.getElementById('gUser').value;
+	      const amount = parseFloat(document.getElementById('gAmt').value);
+	      const note = document.getElementById('gNote').value.trim();
+	      if (!userId) { toast('请选择用户', true); return; }
+	      if (!amount || amount <= 0) { toast('请输入有效的赠送数量', true); return; }
+	      const ss = Store.get();
+	      const t = ss.users.find(x => x.id === userId);
+	      if (t) {
+	        t.aicBalance = Math.round(((t.aicBalance || 0) + amount) * 10) / 10;
+	        t.aicGiftBalance = Math.round(((t.aicGiftBalance || 0) + amount) * 10) / 10;
+	        t.aicTotalGranted = Math.round(((t.aicTotalGranted || 0) + amount) * 10) / 10;
+	        if (t.id === ss.currentUser.id) {
+	          ss.currentUser.aicBalance = t.aicBalance;
+	          ss.currentUser.aicGiftBalance = t.aicGiftBalance;
+	          ss.currentUser.aicTotalGranted = t.aicTotalGranted;
+	        }
+	        ss.aicGrants = ss.aicGrants || [];
+	        ss.aicGrants.unshift({ id: Store.uid('AG'), userId: t.id, user: t.company, amount, note, grantedAt: Date.now(), operator: 'admin' });
+	        Store.log('赠送AIC', `${t.company} 赠送 ${amount} AIC${note ? '（' + note + '）' : ''}`, 'admin');
+	      }
+	      Store.set(ss); closeModal(); toast('赠送成功');
+	      go('aicGrants');
+	    };
+	  }
+
   // ---------- 页面：支付流水 ----------
   register('payFlows', () => {
     $crumb.innerHTML = '<b>支付流水</b>';
     const s = Store.get();
     const methods = Array.from(new Set(s.payFlows.map(f => f.method).filter(Boolean)));
     $content.innerHTML = `
-      <div class="page-head"><h1>支付流水</h1><button class="btn" id="addManual"><i data-lucide="plus"></i>手动补录</button></div>
+      <div class="page-head"><h1>支付流水</h1></div>
       <div id="payFlowsView"></div>
     `;
     TableView.mount({
       mountId: 'payFlowsView',
       source: () => Store.get().payFlows,
-      search: { placeholder: '搜索流水ID/交易号/订单号', fields: (f) => [f.id, f.tradeNo, f.orderId] },
+      search: { placeholder: '搜索流水ID/订单号', fields: (f) => [f.id, f.orderId] },
       filters: [
-        { id: 'source', label: '来源', options: [{ v: 'callback', l: '回调' }, { v: 'manual', l: '手动' }] },
         { id: 'method', label: '支付方式', options: methods.map(m => ({ v: m, l: m })) },
       ],
-      columns: [{ th: '流水ID' }, { th: '交易号' }, { th: '订单号' }, { th: '金额' }, { th: '支付方式' }, { th: '支付时间' }, { th: '来源' }],
+      columns: [{ th: '流水ID' }, { th: '订单号' }, { th: '金额' }, { th: '支付方式' }, { th: '支付时间' }],
       row: (f) => `
         <tr>
           <td>${f.id}</td>
-          <td>${f.tradeNo}</td>
           <td>${f.orderId}</td>
           <td>${U.fmtMoney(f.amount)}</td>
           <td>${U.escapeHtml(f.method)}</td>
           <td>${U.fmtDate(f.paidAt)}</td>
-          <td>${f.source === 'callback' ? '<span class="tag green">回调</span>' : '<span class="tag orange">手动</span>'}</td>
         </tr>
       `,
       empty: '暂无流水',
@@ -1549,9 +1266,7 @@
         root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
           const ct = Store.get().contracts.find(x => x.id === b.dataset.view);
           if (!ct) return;
-          const order = Store.get().orders.find(o => o.id === ct.orderId);
-          const vipOrder = Store.get().vipOrders.find(o => o.contractId === ct.id);
-          const relatedOrder = order || vipOrder;
+          const relatedOrder = Store.get().vipOrders.find(o => o.contractId === ct.id);
 
           openModal('电子合同详情', `
             <div style="max-height:70vh;overflow-y:auto">
@@ -1612,12 +1327,6 @@
             </div>
           `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
         });
-
-        // 订单号点击事件
-        root.querySelectorAll('[data-order]').forEach(a => a.onclick = () => {
-          const orderId = a.dataset.order;
-          viewOrder(orderId);
-        });
       },
     });
   });
@@ -1633,18 +1342,14 @@
     TableView.mount({
       mountId: 'annView',
       source: () => Store.get().announcements,
-      search: { placeholder: '搜索标题/内容', fields: (a) => [a.title, a.content] },
-      filters: [{ id: 'status', label: '状态', options: [{ v: 'on', l: '展示中' }, { v: 'off', l: '已下线' }] }],
-      columns: [{ th: '标题' }, { th: '内容' }, { th: '发布时间' }, { th: '状态' }, { th: '操作' }],
+      search: { placeholder: '搜索内容', fields: (a) => [a.content] },
+      columns: [{ th: '内容' }, { th: '发布时间' }, { th: '操作' }],
       row: (a) => `
         <tr>
-          <td><b>${U.escapeHtml(a.title)}</b></td>
           <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${U.escapeHtml(a.content)}</td>
           <td>${U.fmtDate(a.publishAt)}</td>
-          <td>${a.status === 'on' ? '<span class="tag green">展示中</span>' : '<span class="tag gray">已下线</span>'}</td>
           <td class="actions">
             <button class="btn sm muted" data-edit="${a.id}"><i data-lucide="pencil"></i>编辑</button>
-            <button class="btn sm ${a.status === 'on' ? 'danger' : 'success'}" data-toggle="${a.id}"><i data-lucide="${a.status === 'on' ? 'eye-off' : 'eye'}"></i>${a.status === 'on' ? '下线' : '发布'}</button>
             <button class="btn sm danger" data-del="${a.id}"><i data-lucide="trash-2"></i>删除</button>
           </td>
         </tr>
@@ -1652,21 +1357,16 @@
       empty: '暂无公告',
       afterDraw: (_, root) => {
         root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editAnnouncement(b.dataset.edit));
-        root.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
-          const ss = Store.get();
-          const a = ss.announcements.find(x => x.id === b.dataset.toggle);
-          if (a) { a.status = a.status === 'on' ? 'off' : 'on'; Store.log('切换公告状态', a.title, 'admin'); Store.set(ss); toast('已更新'); go('announcements'); }
-        });
         root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
           const id = b.dataset.del;
           const ss = Store.get();
           const a = ss.announcements.find(x => x.id === id);
           if (!a) return;
-          openModal('确认删除', `<p>确定要删除公告「${U.escapeHtml(a.title)}」吗？</p>`,
+          openModal('确认删除', `<p>确定要删除该公告吗？</p>`,
             `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn danger" id="confirmDel">确认删除</button>`);
           document.getElementById('confirmDel').onclick = () => {
             ss.announcements = ss.announcements.filter(x => x.id !== id);
-            Store.log('删除公告', a.title, 'admin');
+            Store.log('删除公告', a.content.slice(0, 30), 'admin');
             Store.set(ss); closeModal(); toast('已删除'); go('announcements');
           };
         });
@@ -1676,22 +1376,20 @@
 
   function editAnnouncement(id) {
     const s = Store.get();
-    const a = id ? s.announcements.find(x => x.id === id) : { id: '', title: '', content: '', publishAt: Date.now(), status: 'on' };
+    const a = id ? s.announcements.find(x => x.id === id) : { id: '', content: '', publishAt: Date.now(), status: 'on' };
     openModal(id ? '编辑公告' : '发布公告', `
-      <div class="field"><label>标题</label><input class="input" id="at" value="${U.escapeHtml(a.title)}"/></div>
-      <div class="field"><label>内容</label><textarea class="textarea" id="ac">${U.escapeHtml(a.content)}</textarea></div>
+      <div class="field"><label>内容</label><textarea class="textarea" id="ac" style="min-height:120px">${U.escapeHtml(a.content)}</textarea></div>
     `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveAnn">保存</button>`);
     document.getElementById('saveAnn').onclick = () => {
-      const title = document.getElementById('at').value.trim();
       const content = document.getElementById('ac').value.trim();
-      if (!title || !content) { toast('标题和内容必填', true); return; }
+      if (!content) { toast('内容不能为空', true); return; }
       const ss = Store.get();
       if (id) {
         const t = ss.announcements.find(x => x.id === id);
-        Object.assign(t, { title, content });
-        Store.log('编辑公告', title, 'admin');
+        Object.assign(t, { content });
+        Store.log('编辑公告', content.slice(0, 20), 'admin');
       } else {
-        ss.announcements.unshift({ id: Store.uid('A'), title, content, publishAt: Date.now(), status: 'on' });
+        ss.announcements.unshift({ id: Store.uid('A'), content, publishAt: Date.now(), status: 'on' });
         Store.log('发布公告', title, 'admin');
       }
       Store.set(ss); closeModal(); toast('已保存');
@@ -1706,7 +1404,7 @@
       <div class="card-block" style="margin-bottom:12px">
         <div style="font-size:13px;color:#555;line-height:1.7">
           · 充值面额（1 元 = 10 AIC），用户在小程序"个人中心 → VIP 余额中心 → 充值"选购；<br>
-          · AIC 一次性消耗，按底层 token 实际用量结算；<br>
+          · AIC 一次性消耗，按实际用量结算；<br>
           · 剩余 AIC 可发起退款，由运营审核后原路退回。
         </div>
       </div>
@@ -1814,8 +1512,7 @@
           { v: 'pending', l: '待支付' },
         ]},
       ],
-      extraToolbar: `<button class="btn ghost" data-tv-export><i data-lucide="download"></i>导出 Excel</button>`,
-      columns: [{ th: '订单号' }, { th: '用户' }, { th: '项目' }, { th: '金额' }, { th: '到账' }, { th: '下单时间' }, { th: '状态' }, { th: '操作' }],
+      columns: [{ th: '订单号' }, { th: '用户' }, { th: '项目' }, { th: '金额' }, { th: '到账' }, { th: '下单时间' }, { th: '状态' }, { th: '发票状态' }, { th: '操作' }],
       row: (o) => {
         return `
         <tr>
@@ -1826,7 +1523,8 @@
           <td>+${(o.aic || o.amount).toFixed(1)} AIC</td>
           <td>${U.fmtDate(o.createdAt)}</td>
           <td>${o.payStatus === 'paid' ? '<span class="tag green">已支付</span>' : '<span class="tag orange">待支付</span>'}</td>
-          <td class="actions"><button class="btn sm muted" data-view="${o.id}">详情</button>${o.invoiceId ? '' : `<button class="btn sm" data-iv="${o.id}">补开发票</button>`}</td>
+          <td>${o.invoiceId ? '<span class="tag green">已开票</span>' : '<span class="tag gray">未开票</span>'}</td>
+          <td class="actions"><button class="btn sm muted" data-view="${o.id}">详情</button></td>
         </tr>
       `;},
       empty: '未找到符合条件的订单',
@@ -1848,9 +1546,6 @@
             <div class="kv"><div class="k">发票</div><div class="v">${o.invoiceId ? '<span class="tag green">已开具 ' + o.invoiceId + '</span>' : '<span class="tag gray">未开具</span>'}</div></div>
           `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
         });
-        root.querySelectorAll('[data-iv]').forEach(b => b.onclick = () => { issueVipInvoice(b.dataset.iv); go('vipOrders'); });
-        const exp = root.querySelector('[data-tv-export]');
-        if (exp) exp.onclick = () => toast('导出功能（演示）');
       },
     });
   });
@@ -1881,10 +1576,10 @@
     const list = s.aicGrants || [];
     const totalGranted = list.reduce((sum, g) => sum + (g.amount || 0), 0);
     $content.innerHTML = `
-      <div class="page-head"><h1>AIC 赠送</h1><button class="btn" id="goUsers"><i data-lucide="gift"></i>去用户管理赠送</button></div>
+      <div class="page-head"><h1>AIC 赠送</h1><button class="btn" id="goUsers"><i data-lucide="gift"></i>赠送</button></div>
       <div class="card-block" style="margin-bottom:12px">
         <div style="font-size:13px;color:#555;line-height:1.7">
-          · 平台可在"用户管理"页对指定用户赠送 AIC，用于新用户欢迎礼、客诉补偿等场景；<br>
+          · 平台可对指定用户赠送 AIC，用于新用户欢迎礼、客诉补偿等场景；<br>
           · 赠送的 AIC <b style="color:#f57c00">不可退费、不涉及发票</b>，消耗时优先核销赠送部分；<br>
           · 此页面仅展示历史赠送流水。
         </div>
@@ -1895,7 +1590,7 @@
       </div>
       <div id="aicGrantsView"></div>
     `;
-    document.getElementById('goUsers').onclick = () => go('users');
+    document.getElementById('goUsers').onclick = () => grantAicSelect();
     TableView.mount({
       mountId: 'aicGrantsView',
       source: () => Store.get().aicGrants || [],
@@ -1919,23 +1614,19 @@
   register('aicConsumptions', () => {
     $crumb.innerHTML = '<b>AIC 消耗统计</b>';
     const s = Store.get();
-    const list = s.aicConsumptions || [];
+    const list = (s.aicConsumptions || []).filter(c => c.refType !== 'vas');
     const todayStart = new Date(); todayStart.setHours(0,0,0,0);
     const todayList = list.filter(c => c.createdAt >= todayStart.getTime());
     const todayAic = todayList.reduce((sum, c) => sum + (c.aicCost || 0), 0);
-    const todayTokens = todayList.reduce((sum, c) => sum + (c.tokens || 0), 0);
 
     // 按用户聚合（用于"每个用户的 AIC 日消耗量 + VIP 余额"）
     const userAgg = {};
     list.forEach(c => {
-      if (!userAgg[c.userId]) userAgg[c.userId] = { userId: c.userId, user: c.user, totalAic: 0, totalTokens: 0, todayAic: 0, todayTokens: 0, count: 0 };
+      if (!userAgg[c.userId]) userAgg[c.userId] = { userId: c.userId, user: c.user, totalAic: 0, todayAic: 0 };
       const a = userAgg[c.userId];
       a.totalAic += c.aicCost || 0;
-      a.totalTokens += c.tokens || 0;
-      a.count += 1;
       if (c.createdAt >= todayStart.getTime()) {
         a.todayAic += c.aicCost || 0;
-        a.todayTokens += c.tokens || 0;
       }
     });
     const userRows = Object.values(userAgg).sort((a, b) => b.todayAic - a.todayAic);
@@ -1945,10 +1636,8 @@
     list.forEach(c => {
       const d = new Date(c.createdAt); d.setHours(0,0,0,0);
       const k = d.getTime();
-      if (!dayAgg[k]) dayAgg[k] = { day: k, aic: 0, tokens: 0, count: 0 };
+      if (!dayAgg[k]) dayAgg[k] = { day: k, aic: 0 };
       dayAgg[k].aic += c.aicCost || 0;
-      dayAgg[k].tokens += c.tokens || 0;
-      dayAgg[k].count += 1;
     });
     const dayRows = Object.values(dayAgg).sort((a, b) => b.day - a.day).slice(0, 14);
 
@@ -1957,19 +1646,13 @@
     const todayZero = new Date(); todayZero.setHours(0,0,0,0);
     for (let i = 13; i >= 0; i--) {
       const t = todayZero.getTime() - i * 86400000;
-      const row = dayAgg[t] || { day: t, aic: 0, tokens: 0, count: 0 };
+      const row = dayAgg[t] || { day: t, aic: 0 };
       const d = new Date(t);
-      trendDays.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, aic: row.aic, tokens: row.tokens, count: row.count });
+      trendDays.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, aic: row.aic });
     }
 
     $content.innerHTML = `
       <div class="page-head"><h1>AIC 消耗统计</h1></div>
-      <div class="stat-row">
-        <div class="stat-card"><div class="l">今日消耗 AIC</div><div class="v orange">${todayAic.toFixed(1)}</div></div>
-        <div class="stat-card"><div class="l">今日消耗 token</div><div class="v">${todayTokens.toLocaleString()}</div></div>
-        <div class="stat-card"><div class="l">今日调用次数</div><div class="v blue">${todayList.length}</div></div>
-        <div class="stat-card"><div class="l">累计调用次数</div><div class="v">${list.length}</div></div>
-      </div>
 
       <div class="card-block" style="margin-bottom:12px">
         <h3>近 14 日 AIC 消耗趋势</h3>
@@ -1982,42 +1665,38 @@
         <div class="card-block">
           <h3>每用户 AIC 日消耗 + VIP 余额</h3>
           <table class="tbl">
-            <thead><tr><th>用户</th><th>VIP 余额</th><th>累计充值</th><th>今日消耗</th><th>累计消耗</th><th>调用</th><th>操作</th></tr></thead>
+            <thead><tr><th>用户</th><th>VIP 余额</th><th>累计充值</th><th>今日消耗</th><th>累计消耗</th><th>操作</th></tr></thead>
             <tbody>
               ${userRows.map(r => {
                 const u = s.users.find(x => x.id === r.userId) || {};
                 const lv = u.vipLevel || 'none';
-                const exp = u.vipExpireAt || 0;
-                const hasMembership = u.authStatus === 'verified' && !(lv === 'none' || exp <= Date.now());
+                const hasMembership = u.authStatus === 'verified' && lv !== 'none';
                 const balanceDisplay = hasMembership ? `<span class="tag ${(u.aicBalance || 0) > 0 ? 'green' : 'gray'}">${(u.aicBalance || 0).toFixed(1)} AIC</span>` : '-';
                 return `
                   <tr>
                     <td>${U.escapeHtml(r.user || '')}<br><span style="font-size:11px;color:#999">${r.userId}</span></td>
                     <td>${balanceDisplay}</td>
                     <td>${(u.aicTotalRecharged || 0).toFixed(1)}</td>
-                    <td><span class="tag orange">${r.todayAic.toFixed(1)} AIC</span><br><span style="font-size:11px;color:#999">${r.todayTokens.toLocaleString()} token</span></td>
+                    <td><span class="tag orange">${r.todayAic.toFixed(1)} AIC</span></td>
                     <td>${r.totalAic.toFixed(1)} AIC</td>
-                    <td>${r.count}</td>
                     <td><button class="btn sm muted" data-detail="${r.userId}">明细</button></td>
                   </tr>
                 `;
-              }).join('') || '<tr class="empty-row"><td colspan="7">暂无消耗记录</td></tr>'}
+              }).join('') || '<tr class="empty-row"><td colspan="6">暂无消耗记录</td></tr>'}
             </tbody>
           </table>
         </div>
         <div class="card-block">
           <h3>近 14 日总消耗</h3>
           <table class="tbl">
-            <thead><tr><th>日期</th><th>AIC</th><th>token</th><th>次数</th></tr></thead>
+            <thead><tr><th>日期</th><th>AIC</th></tr></thead>
             <tbody>
               ${dayRows.map(d => `
                 <tr>
                   <td>${U.fmtDate(d.day, false)}</td>
                   <td><span class="tag orange">${d.aic.toFixed(1)}</span></td>
-                  <td>${d.tokens.toLocaleString()}</td>
-                  <td>${d.count}</td>
                 </tr>
-              `).join('') || '<tr class="empty-row"><td colspan="4">暂无</td></tr>'}
+              `).join('') || '<tr class="empty-row"><td colspan="2">暂无</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -2030,21 +1709,13 @@
     `;
     TableView.mount({
       mountId: 'aicConsDetailView',
-      source: () => (Store.get().aicConsumptions || []).slice().sort((a, b) => b.createdAt - a.createdAt),
+      source: () => (Store.get().aicConsumptions || []).filter(c => c.refType !== 'vas').sort((a, b) => b.createdAt - a.createdAt),
       search: { placeholder: '搜索用户/项目', fields: (c) => [c.user, c.refName, c.userId] },
-      filters: [
-        { id: 'refType', label: '类型', options: [
-          { v: 'report', l: '报告' },
-          { v: 'vas', l: '服务' },
-        ]},
-      ],
-      columns: [{ th: '用户' }, { th: '项目' }, { th: '类型' }, { th: 'token' }, { th: 'AIC' }, { th: '时间' }],
+      columns: [{ th: '用户' }, { th: '项目' }, { th: 'AIC' }, { th: '时间' }],
       row: (c) => `
         <tr>
           <td>${U.escapeHtml(c.user || '')}</td>
           <td>${U.escapeHtml(c.refName || '')}</td>
-          <td>${c.refType === 'report' ? '<span class="tag green">报告</span>' : '<span class="tag orange">服务</span>'}</td>
-          <td>${(c.tokens || 0).toLocaleString()}</td>
           <td><span class="tag orange">-${(c.aicCost || 0).toFixed(1)}</span></td>
           <td>${U.fmtDate(c.createdAt)}</td>
         </tr>
@@ -2070,17 +1741,6 @@
               borderRadius: 4,
               yAxisID: 'y',
             },
-            {
-              type: 'line',
-              label: '调用次数',
-              data: trendDays.map(d => d.count),
-              borderColor: 'rgba(25, 118, 210, 1)',
-              backgroundColor: 'rgba(25, 118, 210, 0.15)',
-              tension: 0.3,
-              pointRadius: 3,
-              pointBackgroundColor: 'rgba(25, 118, 210, 1)',
-              yAxisID: 'y1',
-            },
           ],
         },
         options: {
@@ -2092,10 +1752,8 @@
             tooltip: {
               callbacks: {
                 label: (ctx) => {
-                  const idx = ctx.dataIndex;
-                  const d = trendDays[idx];
-                  if (ctx.dataset.label === 'AIC 消耗') return `AIC: ${d.aic.toFixed(1)} · Token: ${d.tokens.toLocaleString()}`;
-                  return `调用次数: ${d.count}`;
+                  const d = trendDays[ctx.dataIndex];
+                  return `AIC: ${d.aic.toFixed(1)}`;
                 },
               },
             },
@@ -2107,13 +1765,6 @@
               title: { display: true, text: 'AIC' },
               grid: { color: 'rgba(0,0,0,0.05)' },
             },
-            y1: {
-              beginAtZero: true,
-              position: 'right',
-              title: { display: true, text: '次数' },
-              grid: { drawOnChartArea: false },
-              ticks: { precision: 0 },
-            },
           },
         },
       });
@@ -2124,17 +1775,16 @@
       const items = list.filter(c => c.userId === uid).slice(0, 80);
       openModal(`用户消耗明细 - ${userAgg[uid]?.user || uid}`, `
         <table class="tbl">
-          <thead><tr><th>项目</th><th>类型</th><th>token</th><th>AIC</th><th>时间</th></tr></thead>
+          <thead><tr><th>项目</th><th>类型</th><th>AIC</th><th>时间</th></tr></thead>
           <tbody>
             ${items.map(c => `
               <tr>
                 <td>${U.escapeHtml(c.refName || '')}</td>
                 <td>${c.refType === 'report' ? '报告' : '服务'}</td>
-                <td>${(c.tokens || 0).toLocaleString()}</td>
                 <td>-${(c.aicCost || 0).toFixed(1)} AIC</td>
                 <td>${U.fmtDate(c.createdAt)}</td>
               </tr>
-            `).join('') || '<tr class="empty-row"><td colspan="5">暂无</td></tr>'}
+            `).join('') || '<tr class="empty-row"><td colspan="4">暂无</td></tr>'}
           </tbody>
         </table>
       `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
@@ -2290,26 +1940,17 @@
     };
   }
 
-  // ---------- 页面：计费配置 ----------
+  // ---------- 页面：SVIP管理 ----------
   register('aicConfig', () => {
-    $crumb.innerHTML = '<b>AIC 计费配置</b>';
+    $crumb.innerHTML = '<b>SVIP管理</b>';
     const s = Store.get();
-    const cfg = s.aicConfig || { tokenRate: 1 };
     const svipPlans = s.svipPlans || [];
 
     $content.innerHTML = `
-      <div class="page-head"><h1>AIC 计费配置</h1></div>
-      <div class="card-block" style="margin-bottom:12px">
-        <h3>换算率</h3>
-        <div class="row">
-          <div class="field"><label>每 1000 token = ? AIC</label><input class="input" type="number" step="0.1" id="cfgRate" value="${cfg.tokenRate}"/></div>
-          <div class="field"><label>充值面额映射</label><div style="padding:8px 0;color:#666">1 元 = 1 AIC（固定）</div></div>
-          <div class="field"><label>&nbsp;</label><button class="btn" id="saveCfg"><i data-lucide="save"></i>保存配置</button></div>
-        </div>
-      </div>
+      <div class="page-head"><h1>SVIP管理</h1><button class="btn" id="addSvip"><i data-lucide="plus"></i>新增 SVIP 套餐</button></div>
 
       <div class="card-block">
-        <h3>SVIP 套餐（第三方增值服务订阅）</h3>
+        <h3>SVIP 套餐（服务订阅）</h3>
         <table class="tbl">
           <thead><tr><th>名称</th><th>价格</th><th>时长（天）</th><th>说明</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>
@@ -2328,17 +1969,8 @@
             `).join('') || '<tr class="empty-row"><td colspan="6">暂无套餐</td></tr>'}
           </tbody>
         </table>
-        <div style="margin-top:8px"><button class="btn" id="addSvip"><i data-lucide="plus"></i>新增 SVIP 套餐</button></div>
       </div>
     `;
-    document.getElementById('saveCfg').onclick = () => {
-      const ss = Store.get();
-      ss.aicConfig = ss.aicConfig || {};
-      ss.aicConfig.tokenRate = parseFloat(document.getElementById('cfgRate').value) || 1;
-      Store.log('修改计费配置', `tokenRate=${ss.aicConfig.tokenRate}`, 'admin');
-      Store.set(ss);
-      toast('已保存');
-    };
     $content.querySelectorAll('[data-svip]').forEach(b => b.onclick = () => editSvipPlan(b.dataset.svip));
     $content.querySelectorAll('[data-svtoggle]').forEach(b => b.onclick = () => {
       const ss = Store.get();
@@ -2425,9 +2057,9 @@
         const be = b.expireDate ? new Date(b.expireDate).getTime() : Infinity;
         return ae - be;
       }),
-      search: { placeholder: '搜索企业/合作机构', fields: (i) => [i.company, i.orgName] },
+      search: { placeholder: '搜索企业/银行名称', fields: (i) => [i.company, i.orgName] },
       filters: [
-        { id: 'orgName', label: '合作机构', options: orgs.map(o => ({ v: o, l: o })) },
+        { id: 'orgName', label: '银行名称', options: orgs.map(o => ({ v: o, l: o })) },
         { id: 'expireBucket', label: '到期时间', options: [
           { v: 'overdue', l: '已过期' },
           { v: 'thisMonth', l: '本月到期' },
@@ -2447,7 +2079,7 @@
           return true;
         }},
       ],
-      columns: [{ th: '企业名称' }, { th: '合作机构' }, { th: '资金规模' }, { th: '到期日期' }, { th: '提交时间' }],
+      columns: [{ th: '企业名称' }, { th: '银行名称' }, { th: '到期金额' }, { th: '到期日' }, { th: '提交时间' }],
       row: (item) => `
         <tr>
           <td>${U.escapeHtml(item.company || '-')}</td>
@@ -2518,7 +2150,6 @@
           <td class="actions">
             ${acc.id !== currentAdmin.id ? `
               <button class="btn sm muted" data-edit="${acc.id}"><i data-lucide="pencil"></i>编辑</button>
-              ${acc.roleId !== 'role_super_admin' ? `<button class="btn sm" data-perms="${acc.id}"><i data-lucide="key"></i>配置权限</button>` : ''}
               <button class="btn sm ${acc.status === 'active' ? 'danger' : 'success'}" data-toggle="${acc.id}">${acc.status === 'active' ? '停用' : '启用'}</button>
               <button class="btn sm danger" data-del="${acc.id}"><i data-lucide="trash-2"></i>删除</button>
             ` : '<span style="color:#999;">当前账号</span>'}
@@ -2528,7 +2159,6 @@
       empty: '暂无账号',
       afterDraw: (_, root) => {
         root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editAdminAccount(b.dataset.edit));
-        root.querySelectorAll('[data-perms]').forEach(b => b.onclick = () => configPermissions(b.dataset.perms));
         root.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => {
           const ss = Store.get();
           const acc = (ss.adminAccounts || []).find(x => x.id === b.dataset.toggle);
@@ -2577,8 +2207,7 @@
       <div class="field"><label>真实姓名</label><input class="input" id="accName" value="${U.escapeHtml(acc.realName)}" placeholder="如：张三"/></div>
       <div class="row">
         <div class="field"><label>角色</label><select class="select" id="accRole" ${acc.roleId === 'role_super_admin' ? 'disabled' : ''}>
-          <option value="role_super_admin" ${acc.roleId === 'role_super_admin' ? 'selected' : ''}>超级管理员</option>
-          <option value="role_operator" ${acc.roleId === 'role_operator' ? 'selected' : ''}>普通运营</option>
+          ${(s.roles || []).map(r => `<option value="${r.id}" ${acc.roleId === r.id ? 'selected' : ''}>${U.escapeHtml(r.name)}</option>`).join('')}
         </select></div>
         <div class="field"><label>联系电话</label><input class="input" id="accPhone" value="${U.escapeHtml(acc.phone || '')}" placeholder="如：138****0000"/></div>
       </div>
@@ -2622,7 +2251,7 @@
           roleId,
           status: 'active',
           phone,
-          perms: roleId === 'role_super_admin' ? ['*'] : [],
+          perms: (() => { const rl = (ss.roles || []).find(r => r.id === roleId); return rl ? rl.perms : []; })(),
           createdAt: Date.now(),
           lastLoginAt: null,
         });
@@ -2631,6 +2260,103 @@
       Store.set(ss);
       closeModal();
       toast('已保存');
+    };
+  }
+
+
+  // ---------- 页面：角色管理 ----------
+  register('roles', () => {
+    $crumb.innerHTML = '<b>角色管理</b>';
+    $content.innerHTML = `
+      <div class="page-head"><h1>角色管理</h1><button class="btn" id="addRole"><i data-lucide="plus"></i>新增角色</button></div>
+      <div class="card-block" style="margin-bottom:12px;background:#e3f2fd;border:1px solid #bbdefb">
+        <div style="font-size:13px;color:#1565c0;line-height:1.7">
+          <i data-lucide="info" style="width:16px;height:16px;vertical-align:middle;"></i>
+          角色定义了可访问的功能模块。创建运营账号时选择角色即可自动获得对应权限。
+        </div>
+      </div>
+      <div id="rolesView"></div>
+    `;
+    document.getElementById('addRole').onclick = () => editRole();
+    TableView.mount({
+      mountId: 'rolesView',
+      source: () => Store.get().roles || [],
+      search: { placeholder: '搜索角色名称/描述', fields: (r) => [r.name, r.desc] },
+      columns: [{ th: '角色名称' }, { th: '描述' }, { th: '权限数量' }, { th: '操作' }],
+      row: (r) => `
+        <tr>
+          <td><b>${U.escapeHtml(r.name)}</b></td>
+          <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${U.escapeHtml(r.desc || '-')}</td>
+          <td>${r.perms && r.perms[0] === '*' ? '<span class="tag red">全部</span>' : (r.perms || []).length + ' 个模块'}</td>
+          <td class="actions">
+            <button class="btn sm muted" data-edit="${r.id}"><i data-lucide="pencil"></i>编辑</button>
+            ${r.id !== 'role_super_admin' ? `<button class="btn sm danger" data-del="${r.id}"><i data-lucide="trash-2"></i>删除</button>` : ''}
+          </td>
+        </tr>
+      `,
+      empty: '暂无角色',
+      afterDraw: (_, root) => {
+        root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editRole(b.dataset.edit));
+        root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+          const id = b.dataset.del;
+          const ss = Store.get();
+          const r = (ss.roles || []).find(x => x.id === id);
+          if (!r) return;
+          const usedBy = (ss.adminAccounts || []).filter(a => a.roleId === id).map(a => a.username).join(', ');
+          openModal('确认删除', `<p>确定要删除角色「${U.escapeHtml(r.name)}」吗？</p>${usedBy ? '<p style="color:#f57c00;font-size:12px">该角色当前被以下账号使用：' + usedBy + '</p>' : ''}`,
+            `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn danger" id="confirmDel">确认删除</button>`);
+          document.getElementById('confirmDel').onclick = () => {
+            ss.roles = ss.roles.filter(x => x.id !== id);
+            Store.log('删除角色', r.name, 'admin');
+            Store.set(ss); closeModal(); toast('已删除'); go('roles');
+          };
+        });
+      },
+    });
+  });
+
+  function editRole(id) {
+    const s = Store.get();
+    const r = id ? (s.roles || []).find(x => x.id === id) : { id: '', name: '', desc: '', perms: [] };
+    const isSuperAdmin = r.id === 'role_super_admin';
+    const allPerms = s.permissions || [];
+    const categories = [...new Set(allPerms.map(p => p.category))];
+    openModal(id ? '编辑角色' : '新增角色', `
+      <div class="field"><label>角色名称</label><input class="input" id="rlName" value="${U.escapeHtml(r.name)}" ${isSuperAdmin ? 'disabled' : ''} placeholder="如：内容运营"/></div>
+      <div class="field"><label>描述</label><input class="input" id="rlDesc" value="${U.escapeHtml(r.desc || '')}" placeholder="简要描述角色职责"/></div>
+      <div style="margin-top:12px"><label style="font-weight:600;font-size:14px;color:#333">模块权限</label></div>
+      ${isSuperAdmin ? '<div style="color:#f57c00;font-size:13px;margin-top:4px"><i data-lucide="alert-circle" style="width:14px;height:14px;vertical-align:middle"></i> 超级管理员拥有全部权限，不可修改</div>' : `
+        <div style="max-height:400px;overflow-y:auto;margin-top:8px">
+          ${categories.map(cat => {
+            const permsInCat = allPerms.filter(p => p.category === cat);
+            const modulePerm = permsInCat[0];
+            if (!modulePerm) return '';
+            const checked = (r.perms || []).includes(modulePerm.id);
+            return `
+              <label style="display:flex;align-items:center;font-size:14px;color:#333;padding:10px 14px;margin-bottom:4px;background:#f8f9fa;border-radius:6px;cursor:pointer;">
+                <input type="checkbox" class="perm-check" data-perm="${modulePerm.id}" ${checked ? 'checked' : ''} style="margin-right:10px;width:16px;height:16px;"/>
+                <span style="font-weight:500">${U.escapeHtml(cat)}</span>
+              </label>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveRole">保存</button>`);
+    document.getElementById('saveRole').onclick = () => {
+      const name = document.getElementById('rlName').value.trim();
+      if (!name) { toast('角色名称必填', true); return; }
+      const ss = Store.get();
+      if (!ss.roles) ss.roles = [];
+      const perms = isSuperAdmin ? ['*'] : [...document.querySelectorAll('.perm-check:checked')].map(cb => cb.dataset.perm);
+      if (id) {
+        const t = ss.roles.find(x => x.id === id);
+        Object.assign(t, { name, desc: document.getElementById('rlDesc').value.trim(), perms });
+        Store.log('编辑角色', name, 'admin');
+      } else {
+        ss.roles.push({ id: Store.uid('ROLE'), name, desc: document.getElementById('rlDesc').value.trim(), perms });
+        Store.log('新增角色', name, 'admin');
+      }
+      Store.set(ss); closeModal(); toast('已保存');
     };
   }
 
@@ -2651,48 +2377,19 @@
       <div style="max-height:500px;overflow-y:auto;">
         ${categories.map(cat => {
           const permsInCat = allPerms.filter(p => p.category === cat);
+          const modulePerm = permsInCat[0];
+          if (!modulePerm) return '';
           return `
-            <div class="card-block" style="margin-bottom:12px;">
-              <h4 style="margin:0 0 8px;color:#333;font-size:14px;">
-                <input type="checkbox" class="cat-check" data-cat="${U.escapeHtml(cat)}" ${permsInCat.every(p => userPerms.includes(p.id)) ? 'checked' : ''} style="margin-right:8px;"/>
-                ${U.escapeHtml(cat)}
-              </h4>
-              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
-                ${permsInCat.map(p => `
-                  <label style="display:flex;align-items:center;font-size:13px;color:#555;">
-                    <input type="checkbox" class="perm-check" data-cat="${U.escapeHtml(cat)}" data-perm="${p.id}" ${userPerms.includes(p.id) ? 'checked' : ''} style="margin-right:6px;"/>
-                    ${U.escapeHtml(p.name)}
-                  </label>
-                `).join('')}
-              </div>
-            </div>
+            <label style="display:flex;align-items:center;font-size:14px;color:#333;padding:10px 14px;margin-bottom:4px;background:#f8f9fa;border-radius:6px;cursor:pointer;">
+              <input type="checkbox" class="perm-check" data-perm="${modulePerm.id}" ${userPerms.includes(modulePerm.id) ? 'checked' : ''} style="margin-right:10px;width:16px;height:16px;"/>
+              <span style="font-weight:500">${U.escapeHtml(cat)}</span>
+            </label>
           `;
         }).join('')}
       </div>
     `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="savePerms">保存权限</button>`);
 
-    // 分类全选/取消全选
-    document.querySelectorAll('.cat-check').forEach(cb => {
-      cb.addEventListener('change', (e) => {
-        const cat = e.target.dataset.cat;
-        const checked = e.target.checked;
-        document.querySelectorAll(`.perm-check[data-cat="${cat}"]`).forEach(p => p.checked = checked);
-      });
-    });
-
-    // 单个权限勾选时更新分类checkbox状态
-    document.querySelectorAll('.perm-check').forEach(cb => {
-      cb.addEventListener('change', (e) => {
-        const cat = e.target.dataset.cat;
-        const allInCat = document.querySelectorAll(`.perm-check[data-cat="${cat}"]`);
-        const checkedCount = [...allInCat].filter(p => p.checked).length;
-        const catCheckbox = document.querySelector(`.cat-check[data-cat="${cat}"]`);
-        if (catCheckbox) {
-          catCheckbox.checked = checkedCount === allInCat.length;
-          catCheckbox.indeterminate = checkedCount > 0 && checkedCount < allInCat.length;
-        }
-      });
-    });
+    // No need for category-level toggle logic anymore
 
     document.getElementById('savePerms').onclick = () => {
       const ss = Store.get();

@@ -1,7 +1,7 @@
 // 共享数据层：localStorage 持久化 + BroadcastChannel 跨窗口实时同步
 // 小程序端与运营后台都引用此文件，通过同源浏览器存储互通数据
 (function (global) {
-  const KEY = 'miniapp_demo_state_v3_reports15';
+  const KEY = 'miniapp_demo_state_v3_reports16';
   const CH = 'miniapp_demo_bus';
 
   const channel = ('BroadcastChannel' in global) ? new BroadcastChannel(CH) : null;
@@ -40,8 +40,8 @@
         // none：未充值；vip：曾充值或有余额
         vipLevel: 'vip',
         vipExpireAt: now + 86400000 * 60,
-        // SVIP 订阅（第三方增值服务专属权益，按时长订阅）
-        svipExpireAt: now + 86400000 * 27,
+        // SVIP 订阅（服务专属权益，按时长订阅）
+        svipExpireAt: 0,
         // AIC 余额体系（1 元 = 10 AIC，一次性消耗）
         aicBalance: 8850,         // 当前可用 AIC（充值+赠送，消耗后扣减）
         aicTotalRecharged: 12000,  // 累计充值 AIC
@@ -145,7 +145,7 @@
           ],
         },
         {
-          id: 'R8', name: '招商方案报告', cate: '招商引资', status: 'on', icon: 'briefcase',
+          id: 'R8', name: '企业招商分析报告', cate: '招商引资', status: 'on', icon: 'briefcase',
           desc: '区域产业匹配、政策定制、落地条件分析，为招商提供决策依据',
           fields: [
             { key: 'region', label: '目标区域', placeholder: '如：武汉东湖高新区', required: true },
@@ -184,7 +184,7 @@
           ],
         },
       ],
-      // 第三方增值服务（运营后台可配置预计 token 区间，按实际消耗结算）
+      // 服务（运营后台可配置预计 token 区间，按实际消耗结算）
       vasServices: [
         { id: 'V1', name: '数据资产服务', desc: '数据确权、存证、价值评估与合规交易撮合', vendor: '链谷数据', contact: '027-8888 0001', status: 'on', estTokenMin: 200000, estTokenMax: 400000 },
         { id: 'V2', name: '数据治理服务', desc: '数据质量管理、元数据治理、数据标准化与合规治理', vendor: '数治云图', contact: '027-8888 0002', status: 'on', estTokenMin: 250000, estTokenMax: 500000 },
@@ -273,7 +273,7 @@
       // 电子合同模板
       contractTemplates: [
         { id: 'CTPL3', name: 'AIC充值服务合同模板 v1.0', forType: 'vip', version: '1.0', content: '甲方（购买方）：{{company}}\n乙方（服务方）：企融通\n\n鉴于甲方拟向乙方购买AIC余额充值服务，双方依据《中华人民共和国民法典》及相关法律法规，经友好协商，达成如下协议：\n\n一、服务内容\n1.1 甲方购买套餐：{{product}}，充值金额 {{amount}}，到账 {{aic}}。\n1.2 AIC余额可用于兑换平台各类企业报告及增值服务。\n1.3 充值金额与AIC比例为1:10（1元=10 AIC），实时到账。\n\n二、双方权利与义务\n2.1 甲方保证充值资金来源合法，使用用途合规。\n2.2 乙方保证AIC余额到账及时、数据准确、系统稳定。\n2.3 甲方剩余未消耗的AIC余额可申请退款，已消耗部分不可退。\n\n三、合同生效与终止\n3.1 本合同经甲乙双方电子签章后即时生效。\n3.2 本合同采用电子合同形式，具备完全法律效力，与纸质合同同等有效。\n3.3 甲方AIC余额全部消耗或退款完毕后，本合同自动终止。\n\n四、争议解决\n4.1 因本合同产生的争议，双方应友好协商解决。\n4.2 协商不成的，提交乙方所在地有管辖权的人民法院裁决。\n\n甲方（签章）：{{company}}\n乙方（签章）：企融通 [电子章]\n签署日期：{{date}}\n\n---\n合同编号：{{contractId}}\nCA认证：已通过合规电子认证', updatedAt: now - 86400000 * 30 },
-        { id: 'CTPL4', name: 'SVIP增值服务合同模板 v1.0', forType: 'svip', version: '1.0', content: '甲方（购买方）：{{company}}\n乙方（服务方）：企融通\n\n鉴于甲方拟向乙方购买SVIP尊享版会员服务，双方依据《中华人民共和国民法典》及相关法律法规，经友好协商，达成如下协议：\n\n一、服务内容\n1.1 甲方购买套餐：{{product}}，服务费用 {{amount}}，有效期 {{duration}}天。\n1.2 SVIP会员期间，甲方可免费使用乙方平台全部第三方增值服务（知识产权、数据资产、AI数据加工、AI智能体开发、科创数据治理、大模型部署运维共六大类）。\n\n二、服务期限\n2.1 本服务有效期以甲方购买套餐约定为准（{{duration}}天）。\n2.2 同等级套餐续费可叠加有效期。\n2.3 SVIP到期后相关权益自动终止，甲方可选择续费。\n\n三、双方权利与义务\n3.1 甲方在SVIP有效期内享有对应增值服务权益。\n3.2 乙方保证第三方增值服务的稳定可用和服务质量。\n3.3 SVIP与AIC余额相互独立，报告功能继续按AIC消耗。\n\n四、合同生效\n4.1 本合同经甲乙双方电子签章后即时生效。\n4.2 本合同采用电子合同形式，具备完全法律效力，与纸质合同同等有效。\n\n五、争议解决\n5.1 因本合同产生的争议，双方应友好协商解决。\n5.2 协商不成的，提交乙方所在地有管辖权的人民法院裁决。\n\n甲方（签章）：{{company}}\n乙方（签章）：企融通 [电子章]\n签署日期：{{date}}\n\n---\n合同编号：{{contractId}}\nCA认证：已通过合规电子认证', updatedAt: now - 86400000 * 30 },
+        { id: 'CTPL4', name: 'SVIP增值服务合同模板 v1.0', forType: 'svip', version: '1.0', content: '甲方（购买方）：{{company}}\n乙方（服务方）：企融通\n\n鉴于甲方拟向乙方购买SVIP尊享版会员服务，双方依据《中华人民共和国民法典》及相关法律法规，经友好协商，达成如下协议：\n\n一、服务内容\n1.1 甲方购买套餐：{{product}}，服务费用 {{amount}}，有效期 {{duration}}天。\n1.2 SVIP会员期间，甲方可免费使用乙方平台全部服务（知识产权、数据资产、AI数据加工、AI智能体开发、科创数据治理、大模型部署运维共六大类）。\n\n二、服务期限\n2.1 本服务有效期以甲方购买套餐约定为准（{{duration}}天）。\n2.2 同等级套餐续费可叠加有效期。\n2.3 SVIP到期后相关权益自动终止，甲方可选择续费。\n\n三、双方权利与义务\n3.1 甲方在SVIP有效期内享有对应服务权益。\n3.2 乙方保证服务的稳定可用和服务质量。\n3.3 SVIP与AIC余额相互独立，报告功能继续按AIC消耗。\n\n四、合同生效\n4.1 本合同经甲乙双方电子签章后即时生效。\n4.2 本合同采用电子合同形式，具备完全法律效力，与纸质合同同等有效。\n\n五、争议解决\n5.1 因本合同产生的争议，双方应友好协商解决。\n5.2 协商不成的，提交乙方所在地有管辖权的人民法院裁决。\n\n甲方（签章）：{{company}}\n乙方（签章）：企融通 [电子章]\n签署日期：{{date}}\n\n---\n合同编号：{{contractId}}\nCA认证：已通过合规电子认证', updatedAt: now - 86400000 * 30 },
       ],
       // 已签合同
       contracts: [
@@ -337,7 +337,7 @@ CA认证：已通过合规电子认证`,
 
 一、服务内容
 1.1 甲方购买套餐：SVIP 季度版，服务费用 ¥2888，有效期 90天。
-1.2 SVIP会员期间，甲方可免费使用乙方平台全部第三方增值服务（知识产权、数据资产、AI数据加工、AI智能体开发、科创数据治理、大模型部署运维共六大类）。
+1.2 SVIP会员期间，甲方可免费使用乙方平台全部服务（知识产权、数据资产、AI数据加工、AI智能体开发、科创数据治理、大模型部署运维共六大类）。
 
 二、服务期限
 2.1 本服务有效期以甲方购买套餐约定为准（90天）。
@@ -345,8 +345,8 @@ CA认证：已通过合规电子认证`,
 2.3 SVIP到期后相关权益自动终止，甲方可选择续费。
 
 三、双方权利与义务
-3.1 甲方在SVIP有效期内享有对应增值服务权益。
-3.2 乙方保证第三方增值服务的稳定可用和服务质量。
+3.1 甲方在SVIP有效期内享有对应服务权益。
+3.2 乙方保证服务的稳定可用和服务质量。
 3.3 SVIP与AIC余额相互独立，报告功能继续按AIC消耗。
 
 四、合同生效
@@ -421,16 +421,16 @@ CA认证：已通过合规电子认证`,
       vipPlans: [
         { id: 'VP1', name: '100元AIC', amount: 100, aic: 1000, status: 'on', desc: '入门体验：约可获取 1 份基础报告' },
         { id: 'VP2', name: '200元AIC', amount: 200, aic: 2000, status: 'on', desc: '常用套餐：可使用多项报告与查询' },
-        { id: 'VP3', name: '500元AIC', amount: 500, aic: 5000, status: 'on', desc: '组合套餐：报告+部分增值服务' },
+        { id: 'VP3', name: '500元AIC', amount: 500, aic: 5000, status: 'on', desc: '组合套餐：报告+部分服务' },
         { id: 'VP4', name: '1000元AIC', amount: 1000, aic: 10000, status: 'on', desc: '常规企业用户优选' },
         { id: 'VP5', name: '2000元AIC', amount: 2000, aic: 20000, status: 'on', desc: '团队/项目周期使用推荐' },
         { id: 'VP6', name: '5000元AIC', amount: 5000, aic: 50000, status: 'on', desc: '大额备用：覆盖全部服务种类' },
       ],
-      // SVIP 套餐配置（第三方增值服务专属权益，按时长订阅）
+      // SVIP 套餐配置（服务专属权益，按时长订阅）
       svipPlans: [
-        { id: 'SVP1', name: 'SVIP 月卡', price: 299, duration: 30, status: 'on', desc: '免费使用全部第三方增值服务 30 天' },
-        { id: 'SVP2', name: 'SVIP 季卡', price: 799, duration: 90, status: 'on', desc: '季度畅享全部第三方增值服务' },
-        { id: 'SVP3', name: 'SVIP 年卡', price: 2599, duration: 365, status: 'on', desc: '全年畅享所有增值服务 + 专属客服' },
+        { id: 'SVP1', name: 'SVIP 月卡', price: 299, duration: 30, status: 'on', desc: '免费使用全部服务 30 天' },
+        { id: 'SVP2', name: 'SVIP 季卡', price: 799, duration: 90, status: 'on', desc: '季度畅享全部服务' },
+        { id: 'SVP3', name: 'SVIP 年卡', price: 2599, duration: 365, status: 'on', desc: '全年畅享所有服务 + 专属客服' },
       ],
       // VIP 充值订单（AIC 充值流水 + SVIP 订阅订单）
       vipOrders: [
@@ -517,9 +517,15 @@ CA认证：已通过合规电子认证`,
         { id: 'IP1', userId: 'U10001', isDefault: true, title: '湖北智科创新科技有限公司', taxNo: '91420100MA4K****XX', address: '武汉市东湖高新区', phone: '027-87654321', bank: '工商银行武汉东湖支行', bankNo: '4000 1234 5678 9012' },
       ],
       // 开票申请
-      invoiceRequests: [],
+      invoiceRequests: [
+        { id: 'IR1', orderId: 'O' + (now - 1000000), userId: 'U10001', user: '138****8888', title: '湖北智科创新科技有限公司', taxNo: '91420100MA4K****XX', amount: 150, status: 'pending', createdAt: now - 86400000 * 2 },
+        { id: 'IR2', orderId: 'O' + (now - 2000000), userId: 'U10001', user: '138****8888', title: '湖北智科创新科技有限公司', taxNo: '91420100MA4K****XX', amount: 200, status: 'approved', createdAt: now - 86400000 * 5 },
+      ],
       // 已开发票
-      invoices: [],
+      invoices: [
+        { id: 'IV1', no: 'INV' + (now - 3000000), orderId: 'O' + (now - 2000000), userId: 'U10001', user: '138****8888', title: '湖北智科创新科技有限公司', taxNo: '91420100MA4K****XX', amount: 200, issuedAt: now - 86400000 * 4, source: 'manual', invoiceFile: '发票-湖北智科创新科技-200元.pdf' },
+        { id: 'IV2', no: 'INV' + (now - 4000000), orderId: 'O' + (now - 3000000), userId: 'U10001', user: '138****8888', title: '湖北智科创新科技有限公司', taxNo: '91420100MA4K****XX', amount: 500, issuedAt: now - 86400000 * 10, source: 'manual', invoiceFile: '发票-湖北智科创新科技-500元.pdf' },
+      ],
       // 发票配置
       invoiceConfig: { defaultTitle: '电子发票', vendor: '诺诺网', vendorApiOk: true },
       // 政策地区（固定字典）
@@ -547,14 +553,14 @@ CA认证：已通过合规电子认证`,
       policies: [
         { id: 'P1', region: '湖北省', cate: '资质认定与奖励', title: '湖北省高新技术企业认定奖励办法', summary: '对新认定的高新技术企业一次性奖励 30 万元', publishAt: now - 86400000 * 10, status: 'on' },
         { id: 'P2', region: '湖北省', cate: '中小微企业', title: '湖北省"专精特新"中小企业培育实施方案', summary: '入选企业可享技术改造专项支持', publishAt: now - 86400000 * 7, status: 'on' },
-        { id: 'P3', region: '国家部委', cate: '税收优惠', title: '小微企业所得税减免政策延续', summary: '年应纳税所得额≤300万部分按25%计入应纳税所得额', publishAt: now - 86400000 * 5, status: 'on' },
+        { id: 'P3', region: '国家级', cate: '税收优惠', title: '小微企业所得税减免政策延续', summary: '年应纳税所得额≤300万部分按25%计入应纳税所得额', publishAt: now - 86400000 * 5, status: 'on' },
         { id: 'P4', region: '湖北省', cate: '科技成果奖励', title: '湖北省科技成果转化"赛马"项目申报', summary: '最高 500 万元转化资金支持', publishAt: now - 86400000 * 3, status: 'on' },
-        { id: 'P5', region: '国家部委', cate: '知识产权', title: '专利转化运用专项行动方案', summary: '推动高校院所存量专利向中小企业转化', publishAt: now - 86400000 * 2, status: 'on' },
-        { id: 'P6', region: '武汉', cate: '贷款贴息贴保', title: '武汉市科技型中小企业贷款贴息申报', summary: '按实际贷款利息的 50% 给予贴息', publishAt: now - 86400000 * 1, status: 'on' },
-        { id: 'P7', region: '国家部委', cate: '数字化转型', title: '中小企业数字化转型城市试点工作方案', summary: '遴选试点城市给予中央财政定额奖励', publishAt: now - 86400000 * 12, status: 'on' },
+        { id: 'P5', region: '国家级', cate: '知识产权', title: '专利转化运用专项行动方案', summary: '推动高校院所存量专利向中小企业转化', publishAt: now - 86400000 * 2, status: 'on' },
+        { id: 'P6', region: '湖北省', cate: '贷款贴息贴保', title: '武汉市科技型中小企业贷款贴息申报', summary: '按实际贷款利息的 50% 给予贴息', publishAt: now - 86400000 * 1, status: 'on' },
+        { id: 'P7', region: '国家级', cate: '数字化转型', title: '中小企业数字化转型城市试点工作方案', summary: '遴选试点城市给予中央财政定额奖励', publishAt: now - 86400000 * 12, status: 'on' },
         { id: 'P8', region: '湖北省', cate: '人才引进', title: '湖北省"楚才卡"高层次人才服务实施办法', summary: '持卡人可享住房、医疗、子女教育等绿色通道', publishAt: now - 86400000 * 8, status: 'on' },
-        { id: 'P9', region: '武汉', cate: '创新创业', title: '东湖高新区"光谷3551"人才计划申报通知', summary: '入选人才最高可获 1000 万元综合资助', publishAt: now - 86400000 * 6, status: 'on' },
-        { id: 'P10', region: '国家部委', cate: '融资支持', title: '科技创新再贷款支持政策', summary: '面向科技型中小企业的优惠利率贷款通道', publishAt: now - 86400000 * 4, status: 'on' },
+        { id: 'P9', region: '湖北省', cate: '创新创业', title: '东湖高新区"光谷3551"人才计划申报通知', summary: '入选人才最高可获 1000 万元综合资助', publishAt: now - 86400000 * 6, status: 'on' },
+        { id: 'P10', region: '国家级', cate: '融资支持', title: '科技创新再贷款支持政策', summary: '面向科技型中小企业的优惠利率贷款通道', publishAt: now - 86400000 * 4, status: 'on' },
       ],
       // 政策匹配日志
       policyMatchLogs: [],
@@ -564,7 +570,7 @@ CA认证：已通过合规电子认证`,
       policyFavs: [],
       // 公告
       announcements: [
-        { id: 'A1', title: '平台上线"产业匹配报告"，限时 8 折', content: '即日起至本月底，购买产业匹配报告享 8 折优惠。', publishAt: now - 86400000 * 1, status: 'on' },
+        { id: 'A1', content: '平台上线"产业匹配报告"，限时 8 折。即日起至本月底，购买产业匹配报告享 8 折优惠。', publishAt: now - 86400000 * 1, status: 'on' },
       ],
       // 第三方支付流水（VIP/SVIP 充值产生）
       payFlows: [],
@@ -574,12 +580,14 @@ CA认证：已通过合规电子认证`,
       settlements: [],
       // 用户列表
       users: [
-        { id: 'U10001', phone: '138****8888', company: '湖北智科创新科技有限公司', registerAt: now - 86400000 * 30, authStatus: 'verified', orderCount: 1, role: 'normal', vipLevel: 'vip', vipExpireAt: now + 86400000 * 60, svipExpireAt: 0, aicBalance: 5000, aicTotalRecharged: 5000, aicTotalConsumed: 0, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0 },
-        { id: 'U10002', phone: '139****6666', company: '武汉云算科技有限公司', registerAt: now - 86400000 * 12, authStatus: 'pending', orderCount: 0, role: 'normal', vipLevel: 'vip', vipExpireAt: now + 86400000 * 60, svipExpireAt: 0, aicBalance: 3493, aicTotalRecharged: 5000, aicTotalConsumed: 1507, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0 },
-        { id: 'U10003', phone: '137****1234', company: '荆楚智造工业互联网公司', registerAt: now - 86400000 * 6, authStatus: 'unverified', orderCount: 0, role: 'normal', vipLevel: 'vip', vipExpireAt: now + 86400000 * 180, svipExpireAt: now + 86400000 * 180, aicBalance: 15832, aicTotalRecharged: 20000, aicTotalConsumed: 4168, aicTotalRefunded: 0, aicGiftBalance: 500, aicTotalGranted: 500 },
+        { id: 'U10001', phone: '138****8888', company: '湖北智科创新科技有限公司', registerAt: now - 86400000 * 30, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: now + 86400000 * 27, aicBalance: 5000, aicTotalRecharged: 5000, aicTotalConsumed: 0, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0 },
+        { id: 'U10002', phone: '139****6666', company: '武汉云算科技有限公司', registerAt: now - 86400000 * 12, authStatus: 'verified', role: 'normal', vipLevel: 'none', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 3493, aicTotalRecharged: 5000, aicTotalConsumed: 1507, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0 },
+        { id: 'U10003', phone: '137****1234', company: '荆楚智造工业互联网公司', registerAt: now - 86400000 * 6, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 15832, aicTotalRecharged: 20000, aicTotalConsumed: 4168, aicTotalRefunded: 0, aicGiftBalance: 500, aicTotalGranted: 500 },
       ],
       // 操作日志
-      opLogs: [],
+      opLogs: [
+        { id: 'LOG1', action: '会员调整', detail: '湖北智科创新科技有限公司 → SVIP', operator: 'admin', at: now - 86400000 * 1 },
+      ],
       // 价格配置（演示：限时优惠）
       pricePromos: [],
       // 支付渠道
@@ -588,10 +596,11 @@ CA认证：已通过合规电子认证`,
         { id: 'PC2', name: '支付宝', enabled: true, merchant: 'alipay_xxx_8802' },
         { id: 'PC3', name: '银联', enabled: false, merchant: '' },
       ],
-      // 后台权限角色（完整权限点定义）
+      // 后台权限角色
       roles: [
         { id: 'role_super_admin', name: '超级管理员', perms: ['*'], desc: '持有全部功能最高权限，无限制' },
-        { id: 'role_operator', name: '普通运营', perms: [], desc: '由超级管理员配置精细化权限' },
+        { id: 'role_operator', name: '普通运营', perms: ['dashboard.view', 'reportRecords.view', 'vasServices.view', 'users.view'], desc: '基础运营权限，可管理报告和服务' },
+        { id: 'role_finance', name: '财务专员', perms: ['vipOrders.view', 'payFlows.view', 'invoices.view', 'refundRequests.view', 'aicConsumptions.view'], desc: '财务管理权限，处理支付、发票和退款' },
       ],
       // 运营后台账号
       adminAccounts: [
@@ -616,12 +625,8 @@ CA认证：已通过合规电子认证`,
           status: 'active',
           phone: '139****1111',
           perms: [
-            'dashboard.view',
-            'reports.view',
             'reportRecords.view',
             'users.view',
-            'authReview.view',
-            'authReview.approve',
             'announcements.view',
           ],
           createdAt: now - 86400000 * 90,
@@ -632,93 +637,41 @@ CA认证：已通过合规电子认证`,
           username: 'finance1',
           password: 'fin123456',
           realName: '财务专员-李四',
-          roleId: 'role_operator',
+          roleId: 'role_finance',
           status: 'active',
           phone: '137****2222',
           perms: [
-            'dashboard.view',
-            'orders.view',
             'vipOrders.view',
             'payFlows.view',
-            'payFlows.add',
             'invoices.view',
-            'invoices.approve',
             'refundRequests.view',
-            'refundRequests.approve',
             'aicConsumptions.view',
           ],
           createdAt: now - 86400000 * 60,
           lastLoginAt: now - 86400000 * 1,
         },
       ],
-      // 权限点定义（完整权限树）
+      // 权限点定义（模块级）
       permissions: [
-        // 概览
-        { id: 'dashboard.view', name: '数据看板-查看', category: '概览' },
-
-        // 报告与服务
-        { id: 'reports.view', name: '报告库-查看', category: '报告与服务' },
-        { id: 'reports.add', name: '报告库-新增', category: '报告与服务' },
-        { id: 'reports.edit', name: '报告库-编辑', category: '报告与服务' },
-        { id: 'reports.delete', name: '报告库-删除', category: '报告与服务' },
-        { id: 'reports.toggle', name: '报告库-上下架', category: '报告与服务' },
-        { id: 'reportRecords.view', name: '报告生成中心-查看', category: '报告与服务' },
-        { id: 'reportRecords.generate', name: '报告生成中心-生成报告', category: '报告与服务' },
-        { id: 'vasServices.view', name: '增值服务-查看', category: '报告与服务' },
-        { id: 'vasServices.add', name: '增值服务-新增', category: '报告与服务' },
-        { id: 'vasServices.edit', name: '增值服务-编辑', category: '报告与服务' },
-        { id: 'vasServices.delete', name: '增值服务-删除', category: '报告与服务' },
-        // VIP余额(AIC)
-        { id: 'vipPlans.view', name: 'AIC充值套餐-查看', category: 'VIP余额' },
-        { id: 'vipPlans.add', name: 'AIC充值套餐-新增', category: 'VIP余额' },
-        { id: 'vipPlans.edit', name: 'AIC充值套餐-编辑', category: 'VIP余额' },
-        { id: 'vipPlans.delete', name: 'AIC充值套餐-删除', category: 'VIP余额' },
-        { id: 'vipOrders.view', name: 'AIC充值订单-查看', category: 'VIP余额' },
-        { id: 'vipOrders.invoice', name: 'AIC充值订单-补开发票', category: 'VIP余额' },
-        { id: 'aicGrants.view', name: 'AIC赠送-查看', category: 'VIP余额' },
-        { id: 'aicGrants.grant', name: 'AIC赠送-执行赠送', category: 'VIP余额' },
-        { id: 'aicConsumptions.view', name: 'AIC消耗统计-查看', category: 'VIP余额' },
-        { id: 'refundRequests.view', name: '退款申请-查看', category: 'VIP余额' },
-        { id: 'refundRequests.approve', name: '退款申请-审批', category: 'VIP余额' },
-        { id: 'aicConfig.view', name: '计费配置-查看', category: 'VIP余额' },
-        { id: 'aicConfig.edit', name: '计费配置-编辑', category: 'VIP余额' },
-
-        // 订单与财务
-        { id: 'orders.view', name: '订单管理-查看', category: '订单与财务' },
-        { id: 'payFlows.view', name: '支付流水-查看', category: '订单与财务' },
-        { id: 'payFlows.add', name: '支付流水-手动补录', category: '订单与财务' },
-        { id: 'invoices.view', name: '发票管理-查看', category: '订单与财务' },
-        { id: 'invoices.approve', name: '发票管理-开票审批', category: '订单与财务' },
-
-        // 合同管理
-        { id: 'contracts.view', name: '合同管理-查看', category: '合同管理' },
-
-        // 用户与权限
-        { id: 'users.view', name: '用户管理-查看', category: '用户与权限' },
-        { id: 'users.edit', name: '用户管理-编辑', category: '用户与权限' },
-        { id: 'users.delete', name: '用户管理-删除', category: '用户与权限' },
-        { id: 'users.vipAdjust', name: '用户管理-会员调整', category: '用户与权限' },
-        { id: 'users.aicGrant', name: '用户管理-赠送AIC', category: '用户与权限' },
-        { id: 'authReview.view', name: '认证审核-查看', category: '用户与权限' },
-        { id: 'authReview.approve', name: '认证审核-审批', category: '用户与权限' },
-
-        // 运营配置
-        { id: 'announcements.view', name: '公告管理-查看', category: '运营配置' },
-        { id: 'announcements.add', name: '公告管理-发布', category: '运营配置' },
-        { id: 'announcements.edit', name: '公告管理-编辑', category: '运营配置' },
-        { id: 'announcements.delete', name: '公告管理-删除', category: '运营配置' },
-        { id: 'businessIntents.view', name: '业务意向-查看', category: '运营配置' },
-        { id: 'opLogs.view', name: '操作日志-查看', category: '运营配置' },
-
-        // 系统管理（超级管理员独享）
-        { id: 'adminAccounts.view', name: '账号管理-查看', category: '系统管理' },
-        { id: 'adminAccounts.add', name: '账号管理-新增', category: '系统管理' },
-        { id: 'adminAccounts.edit', name: '账号管理-编辑', category: '系统管理' },
-        { id: 'adminAccounts.delete', name: '账号管理-删除', category: '系统管理' },
-        { id: 'adminAccounts.resetPwd', name: '账号管理-重置密码', category: '系统管理' },
-        { id: 'adminAccounts.permissions', name: '账号管理-权限配置', category: '系统管理' },
+        { id: 'reportRecords.view', name: '报告生成记录', category: '报告与服务' },
+        { id: 'vasServices.view', name: '服务管理', category: '报告与服务' },
+        { id: 'vipPlans.view', name: 'AIC充值套餐', category: 'VIP余额' },
+        { id: 'vipOrders.view', name: 'AIC充值订单', category: 'VIP余额' },
+        { id: 'aicGrants.view', name: 'AIC赠送', category: 'VIP余额' },
+        { id: 'aicConsumptions.view', name: 'AIC消耗统计', category: 'VIP余额' },
+        { id: 'refundRequests.view', name: '退款申请', category: 'VIP余额' },
+        { id: 'aicConfig.view', name: 'SVIP管理', category: 'VIP余额' },
+        { id: 'payFlows.view', name: '支付流水', category: '订单与财务' },
+        { id: 'invoices.view', name: '发票管理', category: '订单与财务' },
+        { id: 'signRecords.view', name: '电子合同记录', category: '订单与财务' },
+        { id: 'users.view', name: '用户管理', category: '用户与权限' },
+        { id: 'announcements.view', name: '公告管理', category: '运营配置' },
+        { id: 'businessIntents.view', name: '业务意向管理', category: '运营配置' },
+        { id: 'opLogs.view', name: '操作日志', category: '运营配置' },
+        { id: 'adminAccounts.view', name: '账号管理', category: '系统管理' },
+        { id: 'roles.view', name: '角色管理', category: '系统管理' },
       ],
-      // 当前登录的运营账号
+            // 当前登录的运营账号
       currentAdmin: {
         id: 'ADMIN001',
         username: 'admin',
