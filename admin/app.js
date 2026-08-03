@@ -269,7 +269,7 @@
     // 检查权限
     const requiredPerm = routePermissions[name];
     if (requiredPerm && !hasPermission(requiredPerm)) {
-      $content.innerHTML = '<div class="card" style="text-align:center;padding:60px;"><i data-lucide="lock" style="width:48px;height:48px;color:#f57c00;margin-bottom:16px;"></i><h3 style="margin:0;color:#666;">无权访问此页面</h3><p style="color:#999;margin-top:8px;">您没有访问此功能模块的权限</p></div>';
+      $content.innerHTML = '<div class="card" style="text-align:center;padding:60px;"><i data-lucide="lock" style="width:16px;height:16px;color:#f57c00;margin-bottom:16px;"></i><h3 style="margin:0;color:#666;">无权访问此页面</h3><p style="color:#999;margin-top:8px;">您没有访问此功能模块的权限</p></div>';
       if (window.lucide) setTimeout(() => lucide.createIcons(), 0);
       return;
     }
@@ -1254,13 +1254,13 @@
           <td><a href="#" onclick="event.preventDefault()" style="color:#1976d2;text-decoration:none" data-order="${c.orderId}">${c.orderId}</a></td>
           <td>${U.escapeHtml(c.user)}</td>
           <td>${U.fmtDate(c.signedAt)}</td>
-          <td>${c.sealed ? '<span class="tag green"><i data-lucide="check-circle" style="width:12px;height:12px;vertical-align:middle"></i> 已签署</span>' : '<span class="tag gray"><i data-lucide="circle" style="width:12px;height:12px;vertical-align:middle"></i> 未签署</span>'}</td>
+          <td>${c.sealed ? '<span class="tag green"><i data-lucide="check-circle" style="width:16px;height:16px;vertical-align:middle"></i> 已签署</span>' : '<span class="tag gray"><i data-lucide="circle" style="width:16px;height:16px;vertical-align:middle"></i> 未签署</span>'}</td>
           <td class="actions">
             <button class="btn sm muted" data-view="${c.id}"><i data-lucide="eye"></i>查看详情</button>
           </td>
         </tr>
       `,
-      empty: '<div style="text-align:center;padding:60px 20px;color:#999"><i data-lucide="file-text" style="width:48px;height:48px;opacity:0.3;margin-bottom:12px"></i><br>暂无电子合同记录<br><span style="font-size:12px;margin-top:8px;display:inline-block">用户在小程序下单时签署电子合同后将显示在这里</span></div>',
+      empty: '<div style="text-align:center;padding:60px 20px;color:#999"><i data-lucide="file-text" style="width:16px;height:16px;opacity:0.3;margin-bottom:12px"></i><br>暂无电子合同记录<br><span style="font-size:12px;margin-top:8px;display:inline-block">用户在小程序下单时签署电子合同后将显示在这里</span></div>',
       afterDraw: (_, root) => {
         // 查看详情按钮
         root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
@@ -1272,7 +1272,7 @@
             <div style="max-height:70vh;overflow-y:auto">
               <div style="background:#f8f9fa;padding:14px;border-radius:8px;margin-bottom:16px">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-                  <i data-lucide="file-signature" style="width:20px;height:20px;color:#1976d2"></i>
+                  <i data-lucide="file-signature" style="width:16px;height:16px;color:#1976d2"></i>
                   <span style="font-size:15px;font-weight:600;color:#333">电子合同信息</span>
                 </div>
                 <div class="kv"><div class="k">合同编号</div><div class="v" style="font-family:monospace">${ct.id}</div></div>
@@ -1286,7 +1286,7 @@
                 <div style="background:#f8f9fa;padding:14px;border-radius:8px;margin-bottom:16px">
                   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
                     <div style="display:flex;align-items:center;gap:8px">
-                      <i data-lucide="file-text" style="width:20px;height:20px;color:#1976d2"></i>
+                      <i data-lucide="file-text" style="width:16px;height:16px;color:#1976d2"></i>
                       <span style="font-size:15px;font-weight:600;color:#333">合同正文</span>
                     </div>
                     <span style="font-size:11px;color:#666">用户已签署并确认</span>
@@ -1295,13 +1295,13 @@
                     <pre style="white-space:pre-wrap;font-size:12px;color:#333;line-height:1.8;margin:0;font-family:'Courier New',monospace">${U.escapeHtml(ct.content)}</pre>
                   </div>
                   <div style="margin-top:12px;padding:10px;background:#e8f5e9;border-radius:6px;border-left:3px solid #4caf50;font-size:11px;color:#2e7d32">
-                    <i data-lucide="check-circle" style="width:14px;height:14px;vertical-align:middle"></i>
+                    <i data-lucide="check-circle" style="width:16px;height:16px;vertical-align:middle"></i>
                     <strong>电子合同已签署</strong> - 此合同已由用户在小程序端阅读并确认签署，具有法律效力
                   </div>
                 </div>
               ` : `
                 <div style="background:#fff3cd;padding:12px;border-radius:6px;border-left:4px solid #ffc107;font-size:12px;color:#856404;margin-bottom:16px">
-                  <i data-lucide="alert-triangle" style="width:14px;height:14px;vertical-align:middle"></i>
+                  <i data-lucide="alert-triangle" style="width:16px;height:16px;vertical-align:middle"></i>
                   合同正文未保存（旧版本数据）
                 </div>
               `}
@@ -1309,7 +1309,7 @@
               ${relatedOrder ? `
                 <div style="background:#f8f9fa;padding:14px;border-radius:8px;margin-bottom:16px">
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-                    <i data-lucide="shopping-cart" style="width:20px;height:20px;color:#1976d2"></i>
+                    <i data-lucide="shopping-cart" style="width:16px;height:16px;color:#1976d2"></i>
                     <span style="font-size:15px;font-weight:600;color:#333">关联订单信息</span>
                   </div>
                   <div class="kv"><div class="k">订单号</div><div class="v">${relatedOrder.id}</div></div>
@@ -1321,7 +1321,7 @@
               ` : ''}
 
               <div style="background:#e3f2fd;padding:12px;border-radius:6px;border-left:4px solid #2196f3;font-size:12px;color:#1565c0">
-                <i data-lucide="info" style="width:14px;height:14px;vertical-align:middle"></i>
+                <i data-lucide="info" style="width:16px;height:16px;vertical-align:middle"></i>
                 <strong>法律效力说明</strong>：本电子合同依据《中华人民共和国电子签名法》签署，与纸质合同具有同等法律效力。
               </div>
             </div>
@@ -2102,7 +2102,7 @@
     const isSuperAdmin = currentAdmin.roleId === 'role_super_admin' || (currentAdmin.perms && currentAdmin.perms.includes('*'));
 
     if (!isSuperAdmin) {
-      $content.innerHTML = '<div class="card" style="text-align:center;padding:60px;"><i data-lucide="shield-alert" style="width:48px;height:48px;color:#f57c00;margin-bottom:16px;"></i><h3 style="margin:0;color:#666;">无权访问此页面</h3><p style="color:#999;margin-top:8px;">仅超级管理员可管理运营账号</p></div>';
+      $content.innerHTML = '<div class="card" style="text-align:center;padding:60px;"><i data-lucide="shield-alert" style="width:16px;height:16px;color:#f57c00;margin-bottom:16px;"></i><h3 style="margin:0;color:#666;">无权访问此页面</h3><p style="color:#999;margin-top:8px;">仅超级管理员可管理运营账号</p></div>';
       return;
     }
 
@@ -2211,7 +2211,7 @@
         </select></div>
         <div class="field"><label>联系电话</label><input class="input" id="accPhone" value="${U.escapeHtml(acc.phone || '')}" placeholder="如：138****0000"/></div>
       </div>
-      ${acc.roleId === 'role_super_admin' ? '<div style="font-size:12px;color:#f57c00;margin-top:-8px;"><i data-lucide="alert-circle" style="width:14px;height:14px;vertical-align:middle;"></i> 超级管理员角色不可修改</div>' : ''}
+      ${acc.roleId === 'role_super_admin' ? '<div style="font-size:12px;color:#f57c00;margin-top:-8px;"><i data-lucide="alert-circle" style="width:16px;height:16px;vertical-align:middle;"></i> 超级管理员角色不可修改</div>' : ''}
     `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveAcc">保存</button>`);
 
     document.getElementById('saveAcc').onclick = () => {
@@ -2325,7 +2325,7 @@
       <div class="field"><label>角色名称</label><input class="input" id="rlName" value="${U.escapeHtml(r.name)}" ${isSuperAdmin ? 'disabled' : ''} placeholder="如：内容运营"/></div>
       <div class="field"><label>描述</label><input class="input" id="rlDesc" value="${U.escapeHtml(r.desc || '')}" placeholder="简要描述角色职责"/></div>
       <div style="margin-top:12px"><label style="font-weight:600;font-size:14px;color:#333">模块权限</label></div>
-      ${isSuperAdmin ? '<div style="color:#f57c00;font-size:13px;margin-top:4px"><i data-lucide="alert-circle" style="width:14px;height:14px;vertical-align:middle"></i> 超级管理员拥有全部权限，不可修改</div>' : `
+      ${isSuperAdmin ? '<div style="color:#f57c00;font-size:13px;margin-top:4px"><i data-lucide="alert-circle" style="width:16px;height:16px;vertical-align:middle"></i> 超级管理员拥有全部权限，不可修改</div>' : `
         <div style="max-height:400px;overflow-y:auto;margin-top:8px">
           ${categories.map(cat => {
             const permsInCat = allPerms.filter(p => p.category === cat);

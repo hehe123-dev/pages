@@ -5,14 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>企融通 - 运营后台登录</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #F5F7FA;
       min-height: 100vh;
       display: flex;
       align-items: center;
@@ -20,112 +16,84 @@
       padding: 20px;
     }
     .login-container {
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.08);
       width: 100%;
       max-width: 420px;
       padding: 40px;
     }
-    .login-header {
-      text-align: center;
-      margin-bottom: 32px;
-    }
-    .login-header h1 {
-      font-size: 28px;
-      color: #333;
-      margin-bottom: 8px;
-    }
-    .login-header p {
-      font-size: 14px;
-      color: #999;
-    }
-    .form-group {
-      margin-bottom: 20px;
-    }
+    .login-header { text-align: center; margin-bottom: 32px; }
+    .login-header h1 { font-size: 24px; color: #1D2129; margin-bottom: 8px; font-weight: 600; }
+    .login-header p { font-size: 13px; color: #86909C; }
+    .form-group { margin-bottom: 20px; }
     .form-group label {
       display: block;
       font-size: 14px;
-      color: #555;
+      color: #4E5969;
       margin-bottom: 8px;
       font-weight: 500;
     }
     .form-group input {
       width: 100%;
-      height: 44px;
-      padding: 0 12px;
-      border: 1px solid #ddd;
-      border-radius: 6px;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid #E5E7EC;
+      border-radius: 3px;
       font-size: 14px;
-      transition: border-color 0.2s;
-    }
-    .form-group input:focus {
+      font-family: inherit;
+      color: #1D2129;
+      background: #fff;
+      transition: border-color 0.15s;
       outline: none;
-      border-color: #667eea;
     }
+    .form-group input:focus { border-color: #2878FF; box-shadow: 0 0 0 2px rgba(40,120,255,0.1); }
     .btn-login {
       width: 100%;
-      height: 44px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
+      height: 40px;
+      background: #2878FF;
+      color: #fff;
       border: none;
-      border-radius: 6px;
+      border-radius: 3px;
       font-size: 16px;
       font-weight: 500;
       cursor: pointer;
-      transition: opacity 0.2s;
+      transition: opacity 0.15s;
       margin-top: 8px;
+      font-family: inherit;
     }
-    .btn-login:hover {
-      opacity: 0.9;
-    }
-    .btn-login:active {
-      opacity: 0.8;
-    }
+    .btn-login:hover { opacity: 0.9; }
+    .btn-login:active { opacity: 0.8; }
     .error-msg {
-      background: #fff3f3;
-      border: 1px solid #ffcdd2;
-      color: #d32f2f;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #DC2626;
       padding: 12px;
-      border-radius: 6px;
+      border-radius: 3px;
       font-size: 13px;
       margin-bottom: 20px;
       display: none;
     }
-    .error-msg.show {
-      display: block;
-    }
+    .error-msg.show { display: block; }
     .test-accounts {
       margin-top: 24px;
       padding-top: 24px;
-      border-top: 1px solid #eee;
+      border-top: 1px solid #EBEEF5;
     }
-    .test-accounts h3 {
-      font-size: 14px;
-      color: #666;
-      margin-bottom: 12px;
-    }
+    .test-accounts h3 { font-size: 14px; color: #4E5969; margin-bottom: 12px; font-weight: 500; }
     .test-account-item {
-      background: #f5f5f5;
+      background: #F5F7FA;
       padding: 10px 12px;
-      border-radius: 6px;
+      border-radius: 3px;
       margin-bottom: 8px;
       font-size: 13px;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: background 0.15s;
+      border: 1px solid #EBEEF5;
     }
-    .test-account-item:hover {
-      background: #e8f4ff;
-    }
-    .test-account-item strong {
-      color: #333;
-      display: block;
-      margin-bottom: 4px;
-    }
-    .test-account-item span {
-      color: #999;
-      font-size: 12px;
-    }
+    .test-account-item:hover { background: #E8F1FF; border-color: #2878FF; }
+    .test-account-item strong { color: #1D2129; display: block; margin-bottom: 4px; font-size: 13px; }
+    .test-account-item span { color: #86909C; font-size: 12px; }
   </style>
 </head>
 <body>
