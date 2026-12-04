@@ -979,10 +979,14 @@
       if (isVip) return '<span class="tag green">VIP</span>';
       return '<span class="tag gray">普通用户</span>';
     };
+    const fmtYuan = (aic) => {
+      const y = (aic || 0) / 10;
+      return Number.isInteger(y) ? y : y.toFixed(1);
+    };
     const aicDisplay = (u) => {
       const isMember = u.authStatus === 'verified' && (u.vipLevel === 'vip' || (u.svipExpireAt && u.svipExpireAt > Date.now()));
       if (!isMember) return '-';
-      return `${(u.aicBalance || 0).toFixed(1)}${(u.aicGiftBalance || 0) > 0 ? '<br><span style="font-size:11px;color:#f57c00">含赠送 ' + (u.aicGiftBalance || 0).toFixed(1) + '</span>' : ''}`;
+      return `${(u.aicBalance || 0)} AIC（${fmtYuan(u.aicBalance || 0)} 元）${(u.aicGiftBalance || 0) > 0 ? '<br><span style="font-size:11px;color:#f57c00">含赠送 ' + (u.aicGiftBalance || 0) + ' AIC</span>' : ''}`;
     };
     const hasOp = canAicGrant;
     $content.innerHTML = `
@@ -1011,7 +1015,7 @@
       ],
       columns: [
         { th: '用户ID' }, { th: '企业名称' }, { th: '手机号' }, { th: '认证状态' },
-        { th: '会员等级' }, { th: 'AIC 余额' }, { th: '注册时间' },
+        { th: '会员等级' }, { th: 'AIC 余额' }, { th: 'AIC阈值' }, { th: '注册时间' },
         ...(hasOp ? [{ th: '操作' }] : []),
       ],
       row: (u) => `
@@ -1022,10 +1026,12 @@
           <td><span class="tag green">已认证</span></td>
           <td>${vipBadge(u)}</td>
           <td>${aicDisplay(u)}</td>
+          <td>${(u.aicThreshold || 0) > 0 ? (u.aicThreshold * 10) + ' AIC（' + (u.aicThreshold) + ' 元）' : '不限制'}</td>
           <td>${U.fmtDate(u.registerAt)}</td>
           ${canAicGrant ? `<td class="actions">
             <button class="btn sm muted" data-view="${u.id}"><i data-lucide="eye"></i>查看</button>
             <button class="btn sm" data-gift="${u.id}"><i data-lucide="gift"></i>赠送 AIC</button>
+            <button class="btn sm" data-threshold="${u.id}"><i data-lucide="sliders-horizontal"></i>阈值</button>
           </td>` : '<td class="actions"><button class="btn sm muted" data-view="${u.id}"><i data-lucide="eye"></i>查看</button></td>'}
         </tr>
       `,
@@ -1045,14 +1051,18 @@
             ${hasMembership ? `
             <div class="kv"><div class="k">会员等级</div><div class="v">${lv === 'svip' ? 'SVIP' : 'VIP'}</div></div>
             ${u.svipExpireAt && u.svipExpireAt > Date.now() ? `<div class="kv"><div class="k">SVIP到期</div><div class="v">${U.fmtDate(u.svipExpireAt, false)}</div></div>` : ''}
-            <div class="kv"><div class="k">AIC 余额</div><div class="v">${(u.aicBalance || 0).toFixed(1)}</div></div>
+            <div class="kv"><div class="k">AIC 余额</div><div class="v">${(u.aicBalance || 0)} AIC（${fmtYuan(u.aicBalance || 0)} 元）</div></div>
+            <div class="kv"><div class="k">AIC 消耗阈值</div><div class="v">${(u.aicThreshold || 0) > 0 ? (u.aicThreshold * 10) + ' AIC（' + (u.aicThreshold) + ' 元）' : '不限制'}</div></div>
             <div class="kv"><div class="k">其中赠送（不可退）</div><div class="v">${(u.aicGiftBalance || 0).toFixed(1)}</div></div>
             <div class="kv"><div class="k">累计赠送</div><div class="v">${(u.aicTotalGranted || 0).toFixed(1)}</div></div>
             ` : ''}
             <div class="kv"><div class="k">注册时间</div><div class="v">${U.fmtDate(u.registerAt)}</div></div>
           `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
         });
-        if (canAicGrant) root.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => grantAic(b.dataset.gift));
+        if (canAicGrant) {
+          root.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => grantAic(b.dataset.gift));
+          root.querySelectorAll('[data-threshold]').forEach(b => b.onclick = () => setAicThreshold(b.dataset.threshold));
+        }
       },
     });
   });
@@ -1087,6 +1097,31 @@
           ss.currentUser.svipExpireAt = t.svipExpireAt;
         }
         Store.log('会员调整', `${t.company} → ${lv}${note ? '（' + note + '）' : ''}`, 'admin');
+      }
+      Store.set(ss); closeModal(); toast('已保存');
+    };
+  }
+
+  // 设置用户 AIC 消耗最低保留阈值（元）
+  function setAicThreshold(id) {
+    const s = Store.get();
+    const u = s.users.find(x => x.id === id);
+    if (!u) return;
+    const balanceYuan = ((u.aicBalance || 0) / 10).toFixed(2);
+    openModal('设置 AIC 阈值 - ' + (u.company || ''), `
+      <div class="field"><label>当前余额</label><div style="padding:6px 0;color:#666">${balanceYuan} 元（${(u.aicBalance || 0).toFixed(1)} AIC）</div></div>
+      <div class="field"><label>最低保留阈值（元）</label><input class="input" type="number" min="0" step="0.01" id="thVal" value="${(u.aicThreshold || 0) > 0 ? (u.aicThreshold || 0) : ''}" placeholder="如：50（0 表示不限制）"/></div>
+      <div style="font-size:12px;color:#999;margin-top:4px">用户消耗 AIC 后余额（元）不得低于该阈值；设为 0 表示不限制</div>
+    `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveThreshold">保存</button>`);
+    document.getElementById('saveThreshold').onclick = () => {
+      const val = parseFloat(document.getElementById('thVal').value);
+      const threshold = isNaN(val) || val < 0 ? 0 : Math.round(val * 100) / 100;
+      const ss = Store.get();
+      const t = ss.users.find(x => x.id === id);
+      if (t) {
+        t.aicThreshold = threshold;
+        if (t.id === ss.currentUser.id) ss.currentUser.aicThreshold = threshold;
+        Store.log('设置AIC阈值', `${t.company} 阈值 ${threshold > 0 ? threshold + ' 元' : '不限制'}`, 'admin');
       }
       Store.set(ss); closeModal(); toast('已保存');
     };
@@ -1807,7 +1842,7 @@
         <div class="stat-card"><div class="l">待审核</div><div class="v orange">${pending.length}</div></div>
         <div class="stat-card"><div class="l">已通过</div><div class="v green">${approved.length}</div></div>
         <div class="stat-card"><div class="l">已驳回</div><div class="v">${rejected.length}</div></div>
-        <div class="stat-card"><div class="l">已退金额</div><div class="v green">${U.fmtMoney(totalRefunded)}</div></div>
+        <div class="stat-card"><div class="l">已退金额</div><div class="v green">${U.fmtMoney(totalRefunded / 10)}</div></div>
       </div>
       <div class="card-block" style="margin-bottom:12px">
         <div style="font-size:13px;color:#555;line-height:1.7">
@@ -1833,7 +1868,7 @@
           <td>${r.id}</td>
           <td>${U.escapeHtml(r.user || '')}<br><span style="font-size:11px;color:#999">${r.userId}</span></td>
           <td>${(r.requestedAic || 0).toFixed(1)}</td>
-          <td>${U.fmtMoney(r.requestedAic || 0)}</td>
+          <td>${U.fmtMoney((r.requestedAic || 0) / 10)}</td>
           <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#666">${U.escapeHtml(r.note || '-')}</td>
           <td>${U.fmtDate(r.createdAt)}</td>
           <td>${r.status === 'pending' ? '<span class="tag orange">待审核</span>' : r.status === 'approved' ? '<span class="tag green">已退款</span>' : '<span class="tag red">已驳回</span>'}</td>
@@ -1860,7 +1895,7 @@
             <div class="kv"><div class="k">申请号</div><div class="v">${r.id}</div></div>
             <div class="kv"><div class="k">用户</div><div class="v">${U.escapeHtml(r.user)} (${r.userId})</div></div>
             <div class="kv"><div class="k">申请 AIC</div><div class="v">${(r.requestedAic || 0).toFixed(1)}</div></div>
-            <div class="kv"><div class="k">折算金额</div><div class="v">${U.fmtMoney(r.requestedAic || 0)}</div></div>
+            <div class="kv"><div class="k">折算金额</div><div class="v">${U.fmtMoney((r.requestedAic || 0) / 10)}</div></div>
             <div class="kv"><div class="k">申请时余额</div><div class="v">${(r.balanceBefore || 0).toFixed(1)} AIC</div></div>
             <div class="kv"><div class="k">其中赠送（不可退）</div><div class="v">${(r.giftBalanceBefore || 0).toFixed(1)} AIC</div></div>
             ${r.status === 'pending' && uNow ? '<div class="kv" style="background:#fff8e1;padding:6px 8px;border-radius:4px;margin:4px 0"><div class="k" style="font-weight:600">当前余额</div><div class="v" style="font-weight:600">' + curBalance + ' AIC（可退 ' + curRefundable + ' AIC）</div></div>' : ''}
@@ -1884,7 +1919,7 @@
     const refundableNow = uForRefund ? Math.max(0, (uForRefund.aicBalance || 0) - (uForRefund.aicGiftBalance || 0)) : (r.balanceBefore || 0);
     openModal(isApprove ? '通过退款申请' : '驳回退款申请', `
       <div class="kv"><div class="k">用户</div><div class="v">${U.escapeHtml(r.user)}</div></div>
-      <div class="kv"><div class="k">申请退款</div><div class="v">${(r.requestedAic || 0).toFixed(1)} AIC（${U.fmtMoney(r.requestedAic || 0)}）</div></div>
+      <div class="kv"><div class="k">申请退款</div><div class="v">${(r.requestedAic || 0).toFixed(1)} AIC（${U.fmtMoney((r.requestedAic || 0) / 10)}）</div></div>
       <div class="kv"><div class="k">当前可退余额</div><div class="v">${refundableNow.toFixed(1)} AIC（已扣除赠送部分）</div></div>
       ${isApprove ? `
         <div class="field"><label>实际退款 AIC（可调整）</label>
@@ -1908,6 +1943,11 @@
       r2.processedAt = Date.now();
       r2.processedBy = 'admin';
       r2.processNote = note;
+      // 审批完成（通过/驳回）后清除阈值，解锁余额
+      if (u) {
+        u.aicThreshold = 0;
+        if (ss2.currentUser.id === r2.userId) ss2.currentUser.aicThreshold = 0;
+      }
       if (isApprove) {
         const amt = parseFloat(document.getElementById('rAmt').value) || 0;
         if (amt <= 0) { toast('退款金额无效', true); return; }
