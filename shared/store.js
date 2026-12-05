@@ -1,7 +1,7 @@
 // 共享数据层：localStorage 持久化 + BroadcastChannel 跨窗口实时同步
 // 小程序端与运营后台都引用此文件，通过同源浏览器存储互通数据
 (function (global) {
-  const KEY = 'miniapp_demo_state_v3_reports16';
+  const KEY = 'miniapp_demo_state_v5';
   const CH = 'miniapp_demo_bus';
 
   const channel = ('BroadcastChannel' in global) ? new BroadcastChannel(CH) : null;
@@ -43,13 +43,14 @@
         // SVIP 订阅（服务专属权益，按时长订阅）
         svipExpireAt: 0,
         // AIC 余额体系（1 元 = 10 AIC，一次性消耗）
-        aicBalance: 8850,         // 当前可用 AIC（充值+赠送，消耗后扣减）
+        aicBalance: 9000,         // 当前可用 AIC（充值+赠送，消耗后扣减）
         aicTotalRecharged: 12000,  // 累计充值 AIC
-        aicTotalConsumed: 3150,   // 累计已消耗 AIC（不可退）
+        aicTotalConsumed: 3000,   // 累计已消耗 AIC（不可退）
         aicTotalRefunded: 0,   // 累计已退款 AIC
         // 平台赠送 AIC：不可退费、不涉及发票，消耗时优先核销
         aicGiftBalance: 0,     // 当前余额中尚未消耗的赠送部分
         aicTotalGranted: 0,    // 累计赠送 AIC
+        aicThreshold: 500,       // AIC 消耗最低保留金额（元），0 表示不限制
       },
       // 报告库（10 类专业报告 × 3 档：简易版/标准版/专家版）
       reports: [
@@ -61,9 +62,9 @@
             { key: 'period', label: '分析周期', placeholder: '如：近3年 / 2022-2024', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 50, eta: '5 分钟', desc: '盈利、偿债、运营效率三大核心指标快速浏览，适合初步了解' },
-            { id: 't2', name: '标准版', label: '详细', aic: 150, eta: '30 分钟', desc: '全维度经营分析，支持同业横向对比与趋势研判，发现经营短板' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 400, eta: '2 小时', desc: '专家深度剖析经营问题，提供改进策略建议与行业最佳实践参考' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '5 分钟', desc: '盈利、偿债、运营效率三大核心指标快速浏览，适合初步了解' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '30 分钟', desc: '全维度经营分析，支持同业横向对比与趋势研判，发现经营短板' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '2 小时', desc: '专家深度剖析经营问题，提供改进策略建议与行业最佳实践参考' },
           ],
         },
         {
@@ -74,9 +75,9 @@
             { key: 'region', label: '研究区域', placeholder: '如：全国 / 湖北 / 武汉', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 60, eta: '5 分钟', desc: '行业基本概况、市场规模与核心竞争参与者快速扫描' },
-            { id: 't2', name: '标准版', label: '详细', aic: 180, eta: '40 分钟', desc: '产业链上下游全面拆解，竞争格局与政策环境深度分析' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 450, eta: '2 小时', desc: '未来趋势研判与投资机会识别，提供市场进入策略建议' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '5 分钟', desc: '行业基本概况、市场规模与核心竞争参与者快速扫描' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '40 分钟', desc: '产业链上下游全面拆解，竞争格局与政策环境深度分析' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '2 小时', desc: '未来趋势研判与投资机会识别，提供市场进入策略建议' },
           ],
         },
         {
@@ -87,9 +88,9 @@
             { key: 'iptype', label: '关注 IP 类型', placeholder: '如：发明专利 / 商标 / 软著', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 40, eta: '5 分钟', desc: '企业名下专利、商标、软著数量统计与分布概览' },
-            { id: 't2', name: '标准版', label: '详细', aic: 130, eta: '30 分钟', desc: '专利布局与技术领域分布分析，附法律状态审查' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 380, eta: '2 小时', desc: '专利价值评估与IP战略规划，含侵权风险预警提示' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '5 分钟', desc: '企业名下专利、商标、软著数量统计与分布概览' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '30 分钟', desc: '专利布局与技术领域分布分析，附法律状态审查' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '2 小时', desc: '专利价值评估与IP战略规划，含侵权风险预警提示' },
           ],
         },
         {
@@ -100,9 +101,9 @@
             { key: 'topic', label: '关注政策方向', placeholder: '如：高新技术企业认定 / 专精特新', required: true },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 30, eta: '3 分钟', desc: '自动匹配企业可申报的适用政策清单及资格初判' },
-            { id: 't2', name: '标准版', label: '详细', aic: 120, eta: '20 分钟', desc: '政策条款逐条解读，附完整申报流程与材料清单' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 350, eta: '90 分钟', desc: '深度合规分析与申报策略，提供材料模板与撰写指导' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '3 分钟', desc: '自动匹配企业可申报的适用政策清单及资格初判' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '20 分钟', desc: '政策条款逐条解读，附完整申报流程与材料清单' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '90 分钟', desc: '深度合规分析与申报策略，提供材料模板与撰写指导' },
           ],
         },
         {
@@ -113,9 +114,9 @@
             { key: 'scope', label: '排查范围', placeholder: '如：近3年司法 / 全量历史', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 50, eta: '5 分钟', desc: '司法涉诉、行政处罚与经营异常等关键风险快速扫描' },
-            { id: 't2', name: '标准版', label: '详细', aic: 160, eta: '30 分钟', desc: '风险事件详情梳理，含关联人排查与风险等级评定' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 420, eta: '2 小时', desc: '深度合规审查与整改建议，出具专业法律意见书' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '5 分钟', desc: '司法涉诉、行政处罚与经营异常等关键风险快速扫描' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '30 分钟', desc: '风险事件详情梳理，含关联人排查与风险等级评定' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '2 小时', desc: '深度合规审查与整改建议，出具专业法律意见书' },
           ],
         },
         {
@@ -126,9 +127,9 @@
             { key: 'purpose', label: '估值用途', placeholder: '如：股权融资 / 并购 / 上市', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 80, eta: '8 分钟', desc: '单一估值模型快速测算，附带同业可比公司估值参考' },
-            { id: 't2', name: '标准版', label: '详细', aic: 250, eta: '45 分钟', desc: '多模型综合估值与敏感性分析，输出合理估值区间' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 580, eta: '3 小时', desc: '深度财务建模，识别价值驱动因素并提供估值提升策略' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '8 分钟', desc: '单一估值模型快速测算，附带同业可比公司估值参考' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '45 分钟', desc: '多模型综合估值与敏感性分析，输出合理估值区间' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '3 小时', desc: '深度财务建模，识别价值驱动因素并提供估值提升策略' },
           ],
         },
         {
@@ -139,9 +140,9 @@
             { key: 'purpose', label: '尽调用途', placeholder: '如：投资 / 并购 / 合作', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 100, eta: '10 分钟', desc: '工商信息、财务状况与法律风险三大基础维度概览' },
-            { id: 't2', name: '标准版', label: '详细', aic: 300, eta: '1 小时', desc: '工商、财务、法律等六维度系统尽调与风险评估' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 680, eta: '4 小时', desc: '深度交叉验证与关联交易穿透分析，附投后管理建议' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '10 分钟', desc: '工商信息、财务状况与法律风险三大基础维度概览' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '1 小时', desc: '工商、财务、法律等六维度系统尽调与风险评估' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '4 小时', desc: '深度交叉验证与关联交易穿透分析，附投后管理建议' },
           ],
         },
         {
@@ -152,9 +153,9 @@
             { key: 'industry', label: '招商方向', placeholder: '如：人工智能 / 生物医药', required: true },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 60, eta: '8 分钟', desc: '目标区域产业基础与政策优势快速扫描与评估' },
-            { id: 't2', name: '标准版', label: '详细', aic: 200, eta: '40 分钟', desc: '精准招商定位与目标企业画像，定制化政策包设计' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 520, eta: '3 小时', desc: '系统性招商方案，含项目可行性论证与落地实施路径' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '8 分钟', desc: '目标区域产业基础与政策优势快速扫描与评估' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '40 分钟', desc: '精准招商定位与目标企业画像，定制化政策包设计' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '3 小时', desc: '系统性招商方案，含项目可行性论证与落地实施路径' },
           ],
         },
         {
@@ -165,9 +166,9 @@
             { key: 'period', label: '评估周期', placeholder: '如：近12个月', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 70, eta: '8 分钟', desc: '战略、市场、财务等六大风险维度雷达图与关键风险点' },
-            { id: 't2', name: '标准版', label: '详细', aic: 220, eta: '45 分钟', desc: '风险量化评分与风险事件清单，综合等级评定' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 500, eta: '3 小时', desc: '深度风险图谱与预警体系构建，提供风险化解策略' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '8 分钟', desc: '战略、市场、财务等六大风险维度雷达图与关键风险点' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '45 分钟', desc: '风险量化评分与风险事件清单，综合等级评定' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '3 小时', desc: '深度风险图谱与预警体系构建，提供风险化解策略' },
           ],
         },
         {
@@ -178,9 +179,9 @@
             { key: 'benchmark', label: '对标企业（最多3家）', placeholder: '多个企业用、分隔', required: true },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 80, eta: '10 分钟', desc: '营收、利润等基础财务指标对标与核心差异点速览' },
-            { id: 't2', name: '标准版', label: '详细', aic: 260, eta: '50 分钟', desc: '战略、产品、技术等多维度对标矩阵与差距量化分析' },
-            { id: 't3', name: '专家版', label: '深度+策略', aic: 600, eta: '3 小时', desc: '深度对标分析，规划学习路径与可执行的超越行动计划' },
+            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '10 分钟', desc: '营收、利润等基础财务指标对标与核心差异点速览' },
+            { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '50 分钟', desc: '战略、产品、技术等多维度对标矩阵与差距量化分析' },
+            { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '3 小时', desc: '深度对标分析，规划学习路径与可执行的超越行动计划' },
           ],
         },
       ],
@@ -471,12 +472,12 @@ CA认证：已通过合规电子认证`,
         },
         // 原有订单数据
         { id: 'VO' + (now - 86400000 * 2), kind: 'aic', userId: 'U10001', user: '湖北智科创新科技有限公司', planName: '1000元AIC', amount: 1000, aic: 10000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 2), createdAt: now - 86400000 * 2, paidAt: now - 86400000 * 2 + 120000, invoiceId: null },
-        { id: 'VO' + (now - 86400000 * 5), kind: 'aic', userId: 'U10002', user: '武汉云算科技有限公司', planName: '500元AIC', amount: 500, aic: 5000, payStatus: 'paid', payMethod: '支付宝', tradeNo: 'ALI' + (now - 86400000 * 5), createdAt: now - 86400000 * 5, paidAt: now - 86400000 * 5 + 90000, invoiceId: null },
+        { id: 'VO' + (now - 86400000 * 5), kind: 'aic', userId: 'U10002', user: '武汉云算科技有限公司', planName: '500元AIC', amount: 500, aic: 5000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 5), createdAt: now - 86400000 * 5, paidAt: now - 86400000 * 5 + 90000, invoiceId: null },
         { id: 'VO' + (now - 86400000 * 8), kind: 'aic', userId: 'U10003', user: '荆楚智造工业互联网公司', planName: '2000元AIC', amount: 2000, aic: 20000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 8), createdAt: now - 86400000 * 8, paidAt: now - 86400000 * 8 + 150000, invoiceId: null },
         { id: 'VO' + (now - 86400000 * 1), kind: 'aic', userId: 'U10001', user: '湖北智科创新科技有限公司', planName: '200元AIC', amount: 200, aic: 2000, payStatus: 'pending', payMethod: null, tradeNo: null, createdAt: now - 86400000 * 1, paidAt: null, invoiceId: null },
         // SVIP 订阅订单
         { id: 'VO' + (now - 86400000 * 10), kind: 'svip', userId: 'U10003', user: '荆楚智造工业互联网公司', planName: 'SVIP 年卡', amount: 2599, duration: 365, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 10), createdAt: now - 86400000 * 10, paidAt: now - 86400000 * 10 + 180000, effectiveTo: now + 86400000 * 355, invoiceId: null },
-        { id: 'VO' + (now - 86400000 * 15), kind: 'svip', userId: 'U10002', user: '武汉云算科技有限公司', planName: 'SVIP 季卡', amount: 799, duration: 90, payStatus: 'paid', payMethod: '支付宝', tradeNo: 'ALI' + (now - 86400000 * 15), createdAt: now - 86400000 * 15, paidAt: now - 86400000 * 15 + 120000, effectiveTo: now + 86400000 * 75, invoiceId: null },
+        { id: 'VO' + (now - 86400000 * 15), kind: 'svip', userId: 'U10002', user: '武汉云算科技有限公司', planName: 'SVIP 季卡', amount: 799, duration: 90, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 15), createdAt: now - 86400000 * 15, paidAt: now - 86400000 * 15 + 120000, effectiveTo: now + 86400000 * 75, invoiceId: null },
         { id: 'VO' + (now - 86400000 * 3), kind: 'svip', userId: 'U10001', user: '湖北智科创新科技有限公司', planName: 'SVIP 月卡', amount: 299, duration: 30, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 3), createdAt: now - 86400000 * 3, paidAt: now - 86400000 * 3 + 90000, effectiveTo: now + 86400000 * 27, invoiceId: null },
         { id: 'VO' + (now - 3600000), kind: 'svip', userId: 'U10002', user: '武汉云算科技有限公司', planName: 'SVIP 月卡', amount: 299, duration: 30, payStatus: 'pending', payMethod: null, tradeNo: null, createdAt: now - 3600000, paidAt: null, effectiveTo: null, invoiceId: null },
       ],
@@ -580,9 +581,9 @@ CA认证：已通过合规电子认证`,
       settlements: [],
       // 用户列表
       users: [
-        { id: 'U10001', phone: '138****8888', company: '湖北智科创新科技有限公司', registerAt: now - 86400000 * 30, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: now + 86400000 * 27, aicBalance: 5000, aicTotalRecharged: 5000, aicTotalConsumed: 0, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0 },
-        { id: 'U10002', phone: '139****6666', company: '武汉云算科技有限公司', registerAt: now - 86400000 * 12, authStatus: 'verified', role: 'normal', vipLevel: 'none', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 3493, aicTotalRecharged: 5000, aicTotalConsumed: 1507, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0 },
-        { id: 'U10003', phone: '137****1234', company: '荆楚智造工业互联网公司', registerAt: now - 86400000 * 6, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 15832, aicTotalRecharged: 20000, aicTotalConsumed: 4168, aicTotalRefunded: 0, aicGiftBalance: 500, aicTotalGranted: 500 },
+        { id: 'U10001', phone: '138****8888', company: '湖北智科创新科技有限公司', registerAt: now - 86400000 * 30, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: now + 86400000 * 27, aicBalance: 9000, aicTotalRecharged: 12000, aicTotalConsumed: 3000, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 500 },
+        { id: 'U10002', phone: '139****6666', company: '武汉云算科技有限公司', registerAt: now - 86400000 * 12, authStatus: 'verified', role: 'normal', vipLevel: 'none', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 3493, aicTotalRecharged: 5000, aicTotalConsumed: 1507, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 300 },
+        { id: 'U10003', phone: '137****1234', company: '荆楚智造工业互联网公司', registerAt: now - 86400000 * 6, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 15832, aicTotalRecharged: 20000, aicTotalConsumed: 4168, aicTotalRefunded: 0, aicGiftBalance: 500, aicTotalGranted: 500, aicThreshold: 0 },
       ],
       // 操作日志
       opLogs: [
@@ -593,7 +594,6 @@ CA认证：已通过合规电子认证`,
       // 支付渠道
       payChannels: [
         { id: 'PC1', name: '微信支付', enabled: true, merchant: 'wx_xxx_8801' },
-        { id: 'PC2', name: '支付宝', enabled: true, merchant: 'alipay_xxx_8802' },
         { id: 'PC3', name: '银联', enabled: false, merchant: '' },
       ],
       // 后台权限角色
