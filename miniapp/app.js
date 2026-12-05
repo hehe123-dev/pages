@@ -147,6 +147,8 @@
   // 支付成功后落账：更新余额/会员、写订单、写支付流水、生成电子合同
   function finalizePayment(p) {
     const s = Store.get();
+    if ((s.payFlows || []).some(flow => flow.orderId === p.orderId)) return;
+    if (p.ownerId && p.ownerId !== s.currentUser.id) throw new Error('账号已切换，请重新登录后查看订单');
     const now = p.paidAt || Date.now();
     if (p.type === 'aic') {
       s.currentUser.aicBalance += p.aic;
@@ -178,6 +180,7 @@
       });
       Store.log('SVIP开通', `购买 ${p.title}，有效期至 ${new Date(s.currentUser.svipExpireAt).toLocaleDateString('zh-CN')}`, s.currentUser.company);
     }
+    s.payFlows = s.payFlows || [];
     s.payFlows.unshift({ id: Store.uid('F'), tradeNo: p.tradeNo, orderId: p.orderId, amount: p.amount, method: p.methodName, paidAt: now, source: 'callback' });
     Store.set(s);
   }
@@ -185,6 +188,11 @@
   register('pay', () => {
     if (!pendingPayment) { setNav('收银台'); $page.innerHTML = '<div class="empty">订单不存在或已失效</div>'; return; }
     if (pendingPayment.status === 'paid') { renderPaySuccess(); return; }
+    if (pendingPayment.status === 'processing') {
+      setNav('确认支付结果');
+      $page.innerHTML = '<div class="payment-processing"><div class="auth-spinner"></div><h2>正在确认支付结果</h2><p>确认成功后将自动更新权益</p></div>';
+      return;
+    }
     setNav('收银台');
     const p = pendingPayment;
     const s = Store.get();
@@ -233,18 +241,29 @@
       });
       document.getElementById('payConfirmBtn').onclick = () => {
         if (!selected) { toast('请选择支付方式'); return; }
-        const btn = document.getElementById('payConfirmBtn');
-        btn.disabled = true;
-        btn.textContent = '正在调起支付...';
-        // 模拟第三方支付：发起支付 → 回调
-        setTimeout(() => {
-          p.tradeNo = 'WX' + Date.now();
-          p.methodName = selected;
-          p.paidAt = Date.now();
-          p.status = 'paid';
-          finalizePayment(p);
-          toast('支付成功');
-        }, 1200);
+        p.ownerId = p.ownerId || s.currentUser.id;
+        openModal('<div class="payment-sheet"><p>' + U.escapeHtml(selected) + '</p><h3>企融通</h3><div class="payment-sheet-amount">¥' + fmtAmt(p.amount) + '</div><p>' + U.escapeHtml(p.title) + '</p><button class="btn block" id="providerConfirm">确认付款</button><button class="btn block muted" id="providerCancel">取消支付</button></div>', '支付确认');
+        document.getElementById('providerCancel').onclick = () => { closeModal(); toast('已取消支付，可重新付款'); };
+        document.getElementById('providerConfirm').onclick = () => {
+          if (p.status === 'processing' || p.status === 'paid') return;
+          closeModal();
+          p.status = 'processing';
+          render();
+          // 原型模拟第三方支付及后端确认，正式接入由服务端核验支付通知。
+          setTimeout(() => {
+            try {
+              p.tradeNo = 'PAY' + Date.now();
+              p.methodName = selected;
+              p.paidAt = Date.now();
+              p.status = 'paid';
+              finalizePayment(p);
+            } catch (error) {
+              p.status = 'pending';
+              toast(error.message || '支付未完成，请重试');
+            }
+            if (stack[stack.length - 1]?.name === 'pay') render();
+          }, 1200);
+        };
       };
     };
     renderCheckout();
@@ -269,9 +288,10 @@
       </div>
     `;
     document.getElementById('payDoneBtn').onclick = () => {
-      const target = p.type === 'aic' ? 'aicDetail' : 'svipPlans';
+      const target = p.type === 'aic' ? (p.source === 'vip' ? 'vipPlans' : 'aicDetail') : 'svipPlans';
       pendingPayment = null;
-      reset(target);
+      reset('profile');
+      go(target);
     };
     if (window.lucide) lucide.createIcons();
   }
@@ -888,6 +908,7 @@
       </div>
       <div class="section-head">会员管理</div>
       <div class="card" style="padding:0">
+        <div class="list-item" data-go="vipPlans"><div class="body"><div class="t">VIP 基础会员</div><div class="d">充值 AIC，开通 VIP 身份</div></div><div class="arrow">›</div></div>
         <div class="list-item" data-go="aicDetail">
           <div class="body"><div class="t">AIC余额</div><div class="d">${fmtAic(u.aicBalance)} AIC</div></div>
           <div class="arrow">›</div>
@@ -947,6 +968,27 @@
         setTimeout(() => reset('login'), 600);
       };
     }
+  });
+
+  function buyAicPlan(plan, source) {
+    signVipContract({ name: plan.name, price: plan.amount, aic: plan.aic, kind: 'vip' }, () => {
+      pendingPayment = {
+        type: 'aic', source, title: source === 'vip' ? 'VIP · ' + plan.name : plan.name,
+        amount: plan.amount, aic: plan.aic, ownerId: Store.get().currentUser.id,
+        orderId: Store.uid('VIP'), contractId: Store.uid('CT'), status: 'pending',
+      };
+      go('pay');
+    });
+  }
+
+  register('vipPlans', () => {
+    setNav('VIP 基础会员');
+    const plans = (Store.get().vipPlans || []).filter(plan => plan.status !== 'off');
+    $page.innerHTML = '<div class="card"><div class="title">VIP 基础会员</div><p class="desc">充值任一 AIC 套餐即可获得 VIP 身份，AIC 可用于报告和服务消费。</p></div>' +
+      plans.map(plan => '<button class="card vip-purchase-plan" data-plan="' + U.escapeHtml(plan.id) + '"><span><strong>' + U.escapeHtml(plan.name) + '</strong><small>到账 ' + plan.aic.toLocaleString() + ' AIC</small></span><b>¥' + plan.amount + '</b></button>').join('');
+    $page.querySelectorAll('[data-plan]').forEach(button => {
+      button.onclick = () => buyAicPlan(plans.find(plan => plan.id === button.dataset.plan), 'vip');
+    });
   });
 
   // AIC 余额详情
@@ -1034,23 +1076,7 @@
           const plan = plans.find(p => p.id === pid);
           if (!plan) return;
           closeModal();
-          signVipContract({
-            name: plan.name,
-            price: plan.amount,
-            aic: plan.aic,
-            kind: 'vip',
-          }, () => {
-            pendingPayment = {
-              type: 'aic',
-              title: plan.name,
-              amount: plan.amount,
-              aic: plan.aic,
-              orderId: Store.uid('VIP'),
-              contractId: Store.uid('CT'),
-              status: 'pending',
-            };
-            go('pay');
-          });
+          buyAicPlan(plan, 'aic');
         };
       });
     };
@@ -1127,6 +1153,7 @@
       signVipContract({ name: planName, price, duration, kind: 'svip' }, () => {
         pendingPayment = {
           type: 'svip',
+          ownerId: Store.get().currentUser.id,
           title: planName,
           amount: price,
           duration,
@@ -1468,11 +1495,10 @@
   }
 
   register('login', () => {
-    setNav('企融通', { text: '演示', onClick: () => {
-      openModal('<p>选择登录后的企业认证状态</p><button class="btn block" id="demoNew">未认证企业</button><button class="btn block muted" id="demoVerified" style="margin-top:12px">已认证企业</button>', '原型演示');
-      document.getElementById('demoNew').onclick = () => { document.getElementById('demoIdentity').value = 'new'; closeModal(); toast('已切换至未认证企业'); };
-      document.getElementById('demoVerified').onclick = () => { document.getElementById('demoIdentity').value = 'verified'; closeModal(); toast('已切换至已认证企业'); };
-    } });
+    const loginState = Store.get();
+    const newDemoAccount = loginState.currentUser.id === 'DEMO_NEW' ? loginState.currentUser : loginState.demoAccounts?.DEMO_NEW;
+    const newDemoVerified = newDemoAccount?.authStatus === 'verified';
+    setNav('企融通', { text: '关于', onClick: () => openModal('<p>企融通企业服务平台</p><p>可使用两个演示账号体验登录与企业认证。</p>', '关于企融通') });
     $navBack.style.display = 'none';
     $page.innerHTML = `
       <div class="login-screen">
@@ -1495,11 +1521,17 @@
           </div>
         </div>
         <label class="login-consent"><input id="loginConsent" type="checkbox"><span>已阅读并同意<button type="button" id="showTerms">《用户协议》</button>与<button type="button" id="showPrivacy">《隐私政策》</button></span></label>
-        <select id="demoIdentity" hidden aria-label="演示账号状态"><option value="existing" selected>当前账号</option><option value="new">未认证</option><option value="verified">已认证</option></select>
+        <div class="demo-accounts" aria-label="演示账号">
+          <div class="demo-accounts-title">演示账号 · 点击体验</div>
+          <div class="demo-accounts-grid">
+            <button type="button" id="demoVerified" class="demo-account"><strong>已认证账号</strong><span>138 0013 8000</span><small>直接进入首页 ›</small></button>
+            <button type="button" id="demoNew" class="demo-account"><strong>${newDemoVerified ? '认证完成 · 待登录' : '未认证账号'}</strong><span>138 0013 8001</span><small>${newDemoVerified ? '点击登录进入系统 ›' : '填写企业信息 ›'}</small></button>
+          </div>
+        </div>
       </div>`;
     $navRight.classList.add('miniapp-capsule');
     $navRight.textContent = '';
-    $navRight.setAttribute('aria-label', '更多选项与原型演示');
+    $navRight.setAttribute('aria-label', '关于企融通');
     $navRight.setAttribute('role', 'button');
     $navRight.tabIndex = 0;
     $navRight.onkeydown = event => {
@@ -1516,12 +1548,35 @@
     document.getElementById('showTerms').onclick = () => openModal('<p>本服务面向企业用户，登录后需完成企业认证方可使用企业服务。</p><p>当前为交互原型，正式上线时需提供完整用户协议。</p>', '用户协议');
     document.getElementById('showPrivacy').onclick = () => openModal('<p>手机号用于登录验证，企业资料用于企业身份认证。</p><p>当前为交互原型，正式上线时需提供完整隐私政策及授权说明。</p>', '隐私政策');
     let issuedPhone = '';
-    function login(method) {
+    document.getElementById('demoVerified').onclick = () => login('demo', 'verified');
+    document.getElementById('demoNew').onclick = () => login('demo', 'new');
+    function login(method, demoAccount) {
       const s = Store.get();
-      const choice = document.getElementById('demoIdentity').value;
-      if (choice === 'new') s.currentUser.authStatus = 'unverified';
-      if (choice === 'verified') s.currentUser.authStatus = 'verified';
-      s.isLoggedIn = true;
+      if (demoAccount) {
+        s.demoAccounts = s.demoAccounts || {};
+        if (s.currentUser.id.startsWith('DEMO_')) s.demoAccounts[s.currentUser.id] = { ...s.currentUser };
+        const id = demoAccount === 'verified' ? 'DEMO_VERIFIED' : 'DEMO_NEW';
+        const account = s.demoAccounts[id] || {
+          ...s.currentUser, id, company: '', creditCode: '', contact: '', phone: '', authStatus: 'unverified',
+          aicBalance: 0, aicGiftBalance: 0, aicTotalRecharged: 0, aicTotalConsumed: 0,
+          aicTotalGranted: 0, aicTotalRefunded: 0, vipLevel: 'none', vipExpireAt: 0, svipExpireAt: 0,
+          authMaterials: [], authNote: '', registerAt: Date.now(),
+        };
+        s.currentUser = { ...account, authStatus: demoAccount === 'verified' ? 'verified' : account.authStatus };
+        s.currentUser.loginPhone = demoAccount === 'verified' ? '13800138000' : '13800138001';
+        if (!s.currentUser.phone) s.currentUser.phone = s.currentUser.loginPhone;
+        if (demoAccount === 'verified') {
+          Object.assign(s.currentUser, { company: '武汉企融通演示科技有限公司', creditCode: '91420100MA4K12345X', contact: '张明' });
+        } else if (s.currentUser.authStatus !== 'verified') {
+          Object.assign(s.currentUser, { company: '', creditCode: '', contact: '', authMaterials: [], authNote: '' });
+        }
+        s.esignDraft = null;
+        s.demoAccounts[id] = { ...s.currentUser };
+        const index = s.users.findIndex(user => user.id === id);
+        if (index < 0) s.users.push({ ...s.currentUser });
+        else s.users[index] = { ...s.currentUser };
+      }
+      s.isLoggedIn = s.currentUser.authStatus === 'verified';
       s.loginMethod = method;
       if (method === 'phone') s.currentUser.phone = document.getElementById('loginPhone').value.trim();
       Store.set(s);
@@ -1546,11 +1601,11 @@
   });
 
   register('enterpriseAuth', () => {
-    setNav('企业认证', { text: '退出登录', onClick: () => { const s = Store.get(); s.isLoggedIn = false; Store.set(s); reset('login'); } });
+    setNav('企业认证', { text: '返回登录', onClick: () => { const s = Store.get(); s.isLoggedIn = false; Store.set(s); reset('login'); } });
     $navBack.style.display = 'none';
     const s = Store.get();
     const draft = s.esignDraft || {};
-    $page.innerHTML = `<div style="padding:24px"><h2>完成企业认证</h2><p style="color:#777">请填写真实企业信息，完成企业身份认证。</p><button type="button" id="fillDemoCompany" style="border:0;background:#e8f2ff;color:#247bdb;padding:9px 13px;border-radius:8px;font-size:12px;cursor:pointer">填入演示企业信息</button><form id="enterpriseForm">${[['company','公司名称'],['creditCode','统一社会信用代码'],['contact','企业联系人'],['phone','联系电话']].map(([key,label]) => `<label style="display:block;margin-top:20px">${label}<input name="${key}" required value="${U.escapeHtml(draft[key] || '')}" placeholder="请输入${label}" style="display:block;box-sizing:border-box;width:100%;padding:14px;margin-top:8px"></label>`).join('')}<button class="btn block" style="margin-top:28px">提交认证</button></form><p style="color:#999;font-size:12px">企业信息仅用于身份核验，请确保填写准确。</p></div>`;
+    $page.innerHTML = `<div style="padding:24px"><h2>完成企业认证</h2><p style="color:#777">请填写真实企业信息，完成企业身份认证。</p><button type="button" id="fillDemoCompany" style="border:0;background:#e8f2ff;color:#247bdb;padding:9px 13px;border-radius:8px;font-size:12px;cursor:pointer">填入演示企业信息</button><form id="enterpriseForm">${[['company','公司名称'],['creditCode','统一社会信用代码'],['contact','企业联系人'],['phone','联系电话']].map(([key,label]) => `<label style="display:block;margin-top:20px">${label}<input name="${key}" required value="${U.escapeHtml(draft[key] || '')}" placeholder="请输入${label}" style="display:block;box-sizing:border-box;width:100%;padding:14px;margin-top:8px"></label>`).join('')}<button class="btn block" style="margin-top:28px">提交认证</button></form><p style="color:#999;font-size:12px">企业信息仅用于身份核验，认证完成后请重新登录。</p></div>`;
     document.getElementById('fillDemoCompany').onclick = () => {
       const form = document.getElementById('enterpriseForm');
       const demo = { company: '武汉企融通演示科技有限公司', creditCode: '91420100MA4K12345X', contact: '张明', phone: '13800138000' };
@@ -1586,10 +1641,14 @@
       const user = state.users.find(item => item.id === state.currentUser.id);
       if (user) Object.assign(user, state.esignDraft, { authStatus: 'verified' });
       state.esignAuthTime = Date.now();
+      state.isLoggedIn = false;
+      if (state.currentUser.id.startsWith('DEMO_')) {
+        state.demoAccounts = state.demoAccounts || {};
+        state.demoAccounts[state.currentUser.id] = { ...state.currentUser };
+      }
+      reset('login');
       Store.set(state);
-      $page.innerHTML = `<div style="padding:70px 28px;text-align:center"><div class="auth-success"><i data-lucide="check"></i></div><h2>企业认证成功</h2><p style="color:#8895a6;font-size:14px">您已完成企业身份认证</p><button class="btn block" id="enterHome" style="margin-top:36px">进入小程序</button></div>`;
-      document.getElementById('enterHome').onclick = () => reset('home');
-      if (window.lucide) lucide.createIcons();
+      toast('企业认证成功，请重新登录');
     }, 1600);
   });
   // 原型每次打开先展示登录入口，认证状态在登录后检查。
