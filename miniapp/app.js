@@ -159,6 +159,7 @@
         id: p.orderId, kind: 'vip', userId: s.currentUser.id, user: s.currentUser.company,
         planName: p.title, amount: p.amount, aic: p.aic,
         payStatus: 'paid', payMethod: p.methodName, tradeNo: p.tradeNo, createdAt: now, paidAt: now,
+        deliveryStatus: 'delivering',
       });
       s.contracts.unshift({
         id: p.contractId, orderId: p.orderId, templateId: 'CTPL3', userId: s.currentUser.id,
@@ -485,7 +486,7 @@
         <div class="card">
           <div class="title">选择版本</div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-            ${r.tiers.map((t, i) => '<div class="rpt-card-tier' + (i === tierIdx ? ' selected' : '') + '" data-tier="' + i + '" style="padding:12px;border-radius:8px;background:#f7f8ff;cursor:pointer;border:1px solid ' + (i === tierIdx ? '#1976d2' : 'transparent') + ';margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div class="rpt-card-tier-name" style="font-size:14px;font-weight:600;color:#111">' + t.name + '</div><div class="rpt-card-tier-desc" style="font-size:12px;color:#1976d2;font-weight:500">' + t.label + '</div></div><div style="font-size:12px;color:#666;line-height:1.5">' + t.desc + '</div></div>').join('')}
+            ${r.tiers.map((t, i) => '<div class="rpt-card-tier' + (i === tierIdx ? ' selected' : '') + '" data-tier="' + i + '" style="padding:12px;border-radius:8px;background:#f7f8ff;cursor:pointer;border:1px solid ' + (i === tierIdx ? '#1976d2' : 'transparent') + ';margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div class="rpt-card-tier-name" style="font-size:14px;font-weight:600;color:#111">' + t.name + '</div><div class="rpt-card-tier-desc" style="font-size:12px;color:#1976d2;font-weight:500">' + t.label + ' · ' + t.aic.toLocaleString() + ' AIC</div></div><div style="font-size:12px;color:#666;line-height:1.5">' + t.desc + '</div></div>').join('')}
           </div>
         </div>
         <div class="card">
@@ -498,7 +499,19 @@
         </div>
       `;
       $page.querySelectorAll('[data-tier]').forEach(el =>
-        el.addEventListener('click', () => { tierIdx = parseInt(el.dataset.tier); render2(); })
+        el.addEventListener('click', () => {
+          const i = parseInt(el.dataset.tier);
+          const t = r.tiers[i];
+          const u = Store.get().currentUser;
+          const reserveAic = Store.thresholdReserveAic(u);
+          // 选中该档位消耗 AIC 后将低于保留阈值 → 拦截并提示
+          if ((u.aicBalance || 0) >= t.aic && reserveAic > 0 && (u.aicBalance || 0) - t.aic < reserveAic) {
+            toast('本次生成后将低于最低保留额（' + reserveAic.toLocaleString() + ' AIC），请联系工作人员', true);
+            return;
+          }
+          tierIdx = i;
+          render2();
+        })
       );
       document.getElementById('orderBtn').addEventListener('click', () => {
         const inputs = {};
@@ -516,10 +529,10 @@
     const s = Store.get();
     const tier = r.tiers[tierIdx];
     if (s.currentUser.aicBalance < tier.aic) { toast('AIC余额不足，请先充值', true); return; }
-    // 阈值拦截：最低保留金额（元），1 元 = 10 AIC
-    const threshold = s.currentUser.aicThreshold || 0;
-    if (threshold > 0 && (s.currentUser.aicBalance - tier.aic) / 10 < threshold) {
-      toast(`AIC已达保留阈值（${threshold} 元）`, true);
+    // 阈值拦截：按金额为最低保留金额（元），按百分比为最低保留余额比例
+    const reserveAic = Store.thresholdReserveAic(s.currentUser);
+    if (reserveAic > 0 && s.currentUser.aicBalance - tier.aic < reserveAic) {
+      toast('本次生成后将低于最低保留额（' + reserveAic.toLocaleString() + ' AIC），请联系工作人员', true);
       return;
     }
     const now = Date.now();
@@ -527,6 +540,13 @@
     // 扣减 AIC
     s.currentUser.aicBalance -= tier.aic;
     s.currentUser.aicTotalConsumed += tier.aic;
+    // 记入消耗明细（运营后台按人/按日统计）
+    s.aicConsumptions = s.aicConsumptions || [];
+    s.aicConsumptions.unshift({
+      id: Store.uid('AC'), userId: s.currentUser.id, user: s.currentUser.company,
+      refType: 'report', refId: r.id, refName: r.name + '(' + tier.name + ')',
+      tokens: tier.aic * 1000, aicCost: tier.aic, createdAt: now,
+    });
     // 合同
     const tpl = s.contractTemplates.find(t => t.forType === 'report');
     s.contracts.unshift({ id: contractId, orderId: contractId, templateId: tpl ? tpl.id : null, userId: s.currentUser.id, user: s.currentUser.company, signedAt: now, sealed: true });
@@ -971,6 +991,12 @@
   });
 
   function buyAicPlan(plan, source) {
+    const cur = Store.get().currentUser;
+    const cap = Number(cur.aicMaxBalance) || 0;
+    if (cap > 0 && (cur.aicBalance || 0) + plan.aic > cap) {
+      toast('当前账户 AIC 余额上限为 ' + cap.toLocaleString() + ' AIC，无法继续充值');
+      return;
+    }
     signVipContract({ name: plan.name, price: plan.amount, aic: plan.aic, kind: 'vip' }, () => {
       pendingPayment = {
         type: 'aic', source, title: source === 'vip' ? 'VIP · ' + plan.name : plan.name,
@@ -1001,6 +1027,9 @@
     const recharges = (Store.get().vipOrders || []).filter(o => o.userId === u.id && o.kind !== 'svip' && o.payStatus === 'paid').sort((a, b) => b.paidAt - a.paidAt);
     const consumptions = (Store.get().aicConsumptions || []).filter(c => c.userId === u.id).sort((a, b) => b.createdAt - a.createdAt);
     const grants = (Store.get().aicGrants || []).filter(g => g.userId === u.id).sort((a, b) => b.grantedAt - a.grantedAt);
+    const refunds = (Store.get().refundRequests || [])
+      .filter(r => r.userId === u.id && r.status === 'approved')
+      .sort((a, b) => (b.processedAt || b.createdAt) - (a.processedAt || a.createdAt));
     $page.innerHTML = `
       <div style="display:flex;gap:10px;padding:0 12px;margin-top:12px">
         <div class="card" style="flex:1;text-align:center;padding:18px 12px;margin:0">
@@ -1015,7 +1044,6 @@
         </div>
       </div>
       <div style="display:flex;gap:10px;padding:0 12px;margin-top:10px">
-        <button class="btn block ghost" id="refundBtn" style="flex:1"><i data-lucide="rotate-ccw"></i>退款</button>
         <button class="btn block" id="rechargeBtn" style="flex:1"><i data-lucide="plus-circle"></i>充值</button>
       </div>
       <div class="card" style="margin-top:10px">
@@ -1023,11 +1051,13 @@
         <div class="kv"><div class="k">累计消耗</div><div class="v">${fmtAic(u.aicTotalConsumed)} AIC</div></div>
         ${u.aicTotalGranted > 0 ? `<div class="kv"><div class="k">累计赠送</div><div class="v">${fmtAic(u.aicTotalGranted)} AIC</div></div>` : ''}
         ${u.aicTotalRefunded > 0 ? `<div class="kv"><div class="k">累计退款</div><div class="v">${fmtAic(u.aicTotalRefunded)} AIC</div></div>` : ''}
+        ${u.aicMaxBalance > 0 ? `<div class="kv"><div class="k">账户 AIC 上限</div><div class="v">${fmtAic(u.aicMaxBalance)} AIC</div></div>` : ''}
       </div>
       <div style="display:flex;background:#fff;border-bottom:1px solid #ececec;margin:10px 0 0">
         <div class="aic-tab active" data-atab="recharge" style="flex:1;text-align:center;padding:12px 0;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s">充值明细</div>
         <div class="aic-tab" data-atab="consume" style="flex:1;text-align:center;padding:12px 0;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s">消耗明细</div>
         <div class="aic-tab" data-atab="grant" style="flex:1;text-align:center;padding:12px 0;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s">赠送明细</div>
+        <div class="aic-tab" data-atab="refund" style="flex:1;text-align:center;padding:12px 0;font-size:13px;color:#666;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s">退款明细</div>
       </div>
       <div class="card" style="padding:0;margin-top:0;border-radius:0 0 12px 12px" id="aicDetailList"></div>
     `;
@@ -1043,6 +1073,8 @@
         $list.innerHTML = recharges.length ? recharges.map(r => '<div class="list-item"><div class="body"><div class="t">+' + fmtAic(r.aic) + ' AIC</div><div class="d">' + U.escapeHtml(r.planName) + ' · ' + U.fmtDate(r.paidAt, false) + '</div></div></div>').join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无充值记录</div></div></div>';
       } else if (tab === 'consume') {
         $list.innerHTML = consumptions.length ? consumptions.map(c => '<div class="list-item"><div class="body"><div class="t">-' + (c.aicCost || 0).toFixed(1) + ' AIC</div><div class="d">' + U.escapeHtml(c.refName || '未知') + ' · ' + (c.tokens ? (c.tokens / 1000).toFixed(1) + 'k tokens' : '') + ' · ' + U.fmtDate(c.createdAt, false) + '</div></div></div>').join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无消耗记录</div></div></div>';
+      } else if (tab === 'refund') {
+        $list.innerHTML = refunds.length ? refunds.map(r => '<div class="list-item"><div class="body"><div class="t">-' + (r.refundedAic || r.requestedAic || 0).toFixed(1) + ' AIC</div><div class="d">' + U.escapeHtml(r.reason || r.note || '退款') + ' · ' + U.fmtDate(r.processedAt || r.createdAt, false) + '</div></div></div>').join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无退款记录</div></div></div>';
       } else {
         $list.innerHTML = grants.length ? grants.map(g => '<div class="list-item"><div class="body"><div class="t">+' + (g.amount || 0).toFixed(1) + ' AIC</div><div class="d">' + U.escapeHtml(g.note || '平台赠送') + ' · ' + U.fmtDate(g.grantedAt, false) + '</div></div></div>').join('') : '<div class="list-item"><div class="body"><div class="t" style="color:#bbb">暂无赠送记录</div></div></div>';
       }
@@ -1079,42 +1111,6 @@
           buyAicPlan(plan, 'aic');
         };
       });
-    };
-    document.getElementById('refundBtn').onclick = () => {
-      const s = Store.get();
-      const refundable = s.currentUser.aicBalance - (s.currentUser.aicGiftBalance || 0);
-      if (refundable <= 0) { toast('暂无可退余额（赠送AIC不可退）', true); return; }
-      openModal(`
-        <div style="background:#fff8e1;border:1px solid #ffcc80;border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:#8B6914;line-height:1.7">
-          <div style="font-weight:600;margin-bottom:4px"><i data-lucide="alert-triangle" style="width:14px;height:14px;vertical-align:middle;margin-right:4px;color:#f57c00"></i>退款声明</div>
-          1. 仅充值AIC余额可申请退款，赠送AIC余额不参与退款<br>
-          2. 当前可退余额：<b>${fmtAic(refundable)} AIC</b>（充值余额），赠送余额：<b>${fmtAic(s.currentUser.aicGiftBalance || 0)} AIC</b><br>
-          3. 退款申请提交后需运营审核，审核通过后按原支付方式退回
-        </div>
-        <div class="field" style="padding:0"><label>退款金额（AIC）</label><input class="input" type="number" id="refundAmt" placeholder="最多可退 ${fmtAic(refundable)} AIC" /></div>
-        <div class="field" style="padding:0"><label>退款原因</label><textarea class="textarea" id="refundReason" placeholder="请描述退款原因" style="min-height:60px"></textarea></div>
-        <button class="btn block" id="confirmRefund" style="margin-top:8px"><i data-lucide="check"></i>确认退款</button>
-      `, '申请退款');
-      document.getElementById('confirmRefund').onclick = () => {
-        const amt = parseFloat(document.getElementById('refundAmt').value.trim());
-        const reason = document.getElementById('refundReason').value.trim();
-        if (!amt || amt <= 0) { toast('请输入有效退款金额'); return; }
-        if (amt > refundable) { toast('退款金额超出可退余额（赠送AIC不可退）'); return; }
-        const s2 = Store.get();
-        // 锁定：按退款金额设置阈值（元），防止退款审批期间继续消耗 AIC
-        s2.currentUser.aicThreshold = amt / 10;
-        const u2 = s2.users.find(x => x.id === s2.currentUser.id);
-        if (u2) u2.aicThreshold = s2.currentUser.aicThreshold;
-        s2.refundRequests = s2.refundRequests || [];
-        s2.refundRequests.unshift({
-          id: Store.uid('RF'), userId: s2.currentUser.id, user: s2.currentUser.company,
-          amount: amt, requestedAic: amt, reason: reason || '无', status: 'pending', createdAt: Date.now(),
-        });
-        Store.log('AIC退款申请', `退款 ${amt} AIC，原因：${reason || '无'}`, s2.currentUser.company);
-        Store.set(s2);
-        closeModal();
-        toast(`退款申请已提交，已锁定 ${amt} AIC，等待审核`);
-      };
     };
     if (window.lucide) lucide.createIcons();
   });
