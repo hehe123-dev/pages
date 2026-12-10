@@ -18,6 +18,141 @@
     localStorage.setItem(KEY, JSON.stringify(state));
   }
 
+  // 退款记录演示数据（运营后台发起 → 核对金额 → 原路退回）
+  function seedRefundRequests(now) {
+    return [
+      {
+        id: 'RF20261208001',
+        userId: 'U10001',
+        user: '湖北智科创新科技有限公司',
+        phone: '138****8888',
+        orderId: 'VO' + (now - 86400000 * 2),
+        orderNo: 'VIP20261203001',
+        requestedAic: 3000,
+        amount: 300,
+        balanceBefore: 7000,
+        giftBalanceBefore: 0,
+        reason: '公司项目方向调整，近期暂无报告需求，申请退还未消耗的充值余额。',
+        note: '公司项目方向调整，近期暂无报告需求，申请退还未消耗的充值余额。',
+        status: 'approved',
+        createdAt: now - 3600000 * 5,
+        refundedAic: 3000,
+        processedAt: now - 3600000 * 4,
+        processedBy: 'finance1（财务专员-李四）',
+        processNote: '金额核对无误，已原路退回微信支付。',
+        refundTradeNo: 'RF20261208001',
+        refundChannel: '原路退回（微信支付）',
+      },
+      {
+        id: 'RF20261207002',
+        userId: 'U10002',
+        user: '武汉云算科技有限公司',
+        phone: '139****6666',
+        orderId: 'VO' + (now - 86400000 * 5),
+        orderNo: 'VIP20261203002',
+        requestedAic: 1200,
+        amount: 120,
+        balanceBefore: 2693,
+        giftBalanceBefore: 0,
+        reason: '公司缩减预算，申请退回部分未使用余额，用于其他项目支出。',
+        note: '公司缩减预算，申请退回部分未使用余额，用于其他项目支出。',
+        status: 'approved',
+        createdAt: now - 86400000 - 3600000 * 2,
+        refundedAic: 1200,
+        processedAt: now - 86400000 - 3600000,
+        processedBy: 'finance1（财务专员-李四）',
+        processNote: '金额核对无误，已原路退回微信支付。',
+        refundTradeNo: 'RF20261207002',
+        refundChannel: '原路退回（微信支付）',
+      },
+      {
+        id: 'RF20261206003',
+        userId: 'U10003',
+        user: '荆楚智造工业互联网公司',
+        phone: '137****1234',
+        orderId: 'VO' + (now - 86400000 * 8),
+        orderNo: 'VIP20261130003',
+        requestedAic: 8000,
+        amount: 800,
+        balanceBefore: 15832,
+        giftBalanceBefore: 500,
+        reason: '年度预算核减，退回部分充值款用于现金流周转。',
+        note: '年度预算核减，退回部分充值款用于现金流周转。',
+        status: 'approved',
+        createdAt: now - 86400000 * 2 - 3600000 * 3,
+        refundedAic: 8000,
+        processedAt: now - 86400000 * 2 - 3600000 * 2,
+        processedBy: 'admin（系统管理员）',
+        processNote: '与用户电话核实后按申请金额原路退回。',
+        refundTradeNo: 'RF20261206003',
+        refundChannel: '原路退回（微信支付）',
+      },
+      {
+        id: 'RF20261204001',
+        userId: 'U10001',
+        user: '湖北智科创新科技有限公司',
+        phone: '138****8888',
+        orderId: 'VIP' + (now - 86400000 * 3),
+        orderNo: 'VIP20261128001',
+        requestedAic: 2000,
+        amount: 200,
+        refundedAic: 2000,
+        balanceBefore: 9000,
+        giftBalanceBefore: 0,
+        reason: '账户余额使用完毕，申请退回剩余充值款。',
+        note: '账户余额使用完毕，申请退回剩余充值款。',
+        status: 'approved',
+        createdAt: now - 86400000 * 6,
+        processedAt: now - 86400000 * 4,
+        processedBy: 'finance1（财务专员-李四）',
+        processNote: '金额核对无误，已原路退回微信支付。',
+        refundTradeNo: 'RF20261204001',
+        refundChannel: '原路退回（微信支付）',
+      },
+      {
+        id: 'RF20261203002',
+        userId: 'U10002',
+        user: '武汉云算科技有限公司',
+        phone: '139****6666',
+        orderId: 'VO' + (now - 86400000 * 5),
+        orderNo: 'VIP20261126002',
+        requestedAic: 800,
+        amount: 80,
+        refundedAic: 800,
+        balanceBefore: 3493,
+        giftBalanceBefore: 0,
+        reason: '财务重复打款，申请退回多充值的 80 元。',
+        note: '财务重复打款，申请退回多充值的 80 元。',
+        status: 'approved',
+        createdAt: now - 86400000 * 7,
+        processedAt: now - 86400000 * 5,
+        processedBy: 'finance1（财务专员-李四）',
+        processNote: '与用户电话核实确为重复充值，已原路退回。',
+        refundTradeNo: 'RF20261203002',
+        refundChannel: '原路退回（微信支付）',
+      },
+      {
+        id: 'RF20261130003',
+        userId: 'U10002',
+        user: '武汉云算科技有限公司',
+        phone: '139****6666',
+        orderId: 'VO' + (now - 86400000 * 5),
+        orderNo: 'VIP20261126002',
+        requestedAic: 4500,
+        amount: 450,
+        balanceBefore: 3493,
+        giftBalanceBefore: 0,
+        reason: '需要资金周转，申请全额退款。',
+        note: '需要资金周转，申请全额退款。',
+        status: 'rejected',
+        createdAt: now - 86400000 * 9,
+        processedAt: now - 86400000 * 8,
+        processedBy: 'admin（系统管理员）',
+        processNote: '申请金额超过可退余额（3493 AIC），且账户仍有报告服务进行中，已驳回。',
+      },
+    ];
+  }
+
   // 初始数据
   function seed() {
     const now = Date.now();
@@ -43,14 +178,16 @@
         // SVIP 订阅（服务专属权益，按时长订阅）
         svipExpireAt: 0,
         // AIC 余额体系（1 元 = 10 AIC，一次性消耗）
-        aicBalance: 9000,         // 当前可用 AIC（充值+赠送，消耗后扣减）
+        aicBalance: 7000,         // 当前可用 AIC（充值+赠送，消耗后扣减）
         aicTotalRecharged: 12000,  // 累计充值 AIC
         aicTotalConsumed: 3000,   // 累计已消耗 AIC（不可退）
-        aicTotalRefunded: 0,   // 累计已退款 AIC
+        aicTotalRefunded: 2000,   // 累计已退款 AIC
         // 平台赠送 AIC：不可退费、不涉及发票，消耗时优先核销
         aicGiftBalance: 0,     // 当前余额中尚未消耗的赠送部分
         aicTotalGranted: 0,    // 累计赠送 AIC
-        aicThreshold: 500,       // AIC 消耗最低保留金额（元），0 表示不限制
+        aicThreshold: 300,       // AIC 消耗最低保留金额（元），0 表示不限制
+        aicThresholdMode: 'amount', // 阈值方式：amount 按金额 / percent 按百分比
+        aicThresholdPercent: 0,     // 按百分比时的最低保留比例（%），0 表示不限制
       },
       // 报告库（10 类专业报告 × 3 档：简易版/标准版/专家版）
       reports: [
@@ -62,7 +199,7 @@
             { key: 'period', label: '分析周期', placeholder: '如：近3年 / 2022-2024', required: false },
           ],
           tiers: [
-            { id: 't1', name: '简易版', label: '快览', aic: 3000, eta: '5 分钟', desc: '盈利、偿债、运营效率三大核心指标快速浏览，适合初步了解' },
+            { id: 't1', name: '简易版', label: '快览', aic: 2000, eta: '5 分钟', desc: '盈利、偿债、运营效率三大核心指标快速浏览，适合初步了解' },
             { id: 't2', name: '标准版', label: '详细', aic: 5000, eta: '30 分钟', desc: '全维度经营分析，支持同业横向对比与趋势研判，发现经营短板' },
             { id: 't3', name: '专家版', label: '深度+策略', aic: 8000, eta: '2 小时', desc: '专家深度剖析经营问题，提供改进策略建议与行业最佳实践参考' },
           ],
@@ -473,7 +610,7 @@ CA认证：已通过合规电子认证`,
         // 原有订单数据
         { id: 'VO' + (now - 86400000 * 2), kind: 'aic', userId: 'U10001', user: '湖北智科创新科技有限公司', planName: '1000元AIC', amount: 1000, aic: 10000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 2), createdAt: now - 86400000 * 2, paidAt: now - 86400000 * 2 + 120000, invoiceId: null },
         { id: 'VO' + (now - 86400000 * 5), kind: 'aic', userId: 'U10002', user: '武汉云算科技有限公司', planName: '500元AIC', amount: 500, aic: 5000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 5), createdAt: now - 86400000 * 5, paidAt: now - 86400000 * 5 + 90000, invoiceId: null },
-        { id: 'VO' + (now - 86400000 * 8), kind: 'aic', userId: 'U10003', user: '荆楚智造工业互联网公司', planName: '2000元AIC', amount: 2000, aic: 20000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 8), createdAt: now - 86400000 * 8, paidAt: now - 86400000 * 8 + 150000, invoiceId: null },
+        { id: 'VO' + (now - 86400000 * 8), kind: 'aic', userId: 'U10003', user: '荆楚智造工业互联网公司', planName: '2000元AIC', amount: 2000, aic: 20000, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 8), createdAt: now - 86400000 * 8, paidAt: now - 86400000 * 8 + 150000, deliveryStatus: 'completed', completedAt: now - 86400000 * 7, invoiceId: null },
         { id: 'VO' + (now - 86400000 * 1), kind: 'aic', userId: 'U10001', user: '湖北智科创新科技有限公司', planName: '200元AIC', amount: 200, aic: 2000, payStatus: 'pending', payMethod: null, tradeNo: null, createdAt: now - 86400000 * 1, paidAt: null, invoiceId: null },
         // SVIP 订阅订单
         { id: 'VO' + (now - 86400000 * 10), kind: 'svip', userId: 'U10003', user: '荆楚智造工业互联网公司', planName: 'SVIP 年卡', amount: 2599, duration: 365, payStatus: 'paid', payMethod: '微信支付', tradeNo: 'WX' + (now - 86400000 * 10), createdAt: now - 86400000 * 10, paidAt: now - 86400000 * 10 + 180000, effectiveTo: now + 86400000 * 355, invoiceId: null },
@@ -503,8 +640,8 @@ CA认证：已通过合规电子认证`,
         { id: 'AC' + (now - 86400000 * 3), userId: 'U10003', user: '荆楚智造工业互联网公司', refType: 'report', refId: 'R6', refName: '综合评估报告', tokens: 134900, aicCost: 134.9, createdAt: now - 86400000 * 3 },
         { id: 'AC' + (now - 86400000 * 4), userId: 'U10003', user: '荆楚智造工业互联网公司', refType: 'report', refId: 'R2', refName: '产业分析报告', tokens: 68500, aicCost: 68.5, createdAt: now - 86400000 * 4 },
       ],
-      // 退款申请：用户基于剩余 AIC 余额发起
-      refundRequests: [],
+      // 退款记录：由运营后台发起
+      refundRequests: seedRefundRequests(now),
       // 平台赠送 AIC 记录：不可退费、不涉及发票
       aicGrants: [
         { id: 'AG' + (now - 86400000 * 6), userId: 'U10003', user: '荆楚智造工业互联网公司', amount: 500, note: '新用户欢迎礼', grantedAt: now - 86400000 * 6, operator: 'admin' },
@@ -574,17 +711,26 @@ CA认证：已通过合规电子认证`,
         { id: 'A1', content: '平台上线"产业匹配报告"，限时 8 折。即日起至本月底，购买产业匹配报告享 8 折优惠。', publishAt: now - 86400000 * 1, status: 'on' },
       ],
       // 第三方支付流水（VIP/SVIP 充值产生）
-      payFlows: [],
+      payFlows: [
+        { id: 'F20261204001', tradeNo: 'RF20261204001', orderId: 'RF20261204001', amount: -200, method: '原路退回', paidAt: now - 86400000 * 4, source: 'refund' },
+        { id: 'F20261203002', tradeNo: 'RF20261203002', orderId: 'RF20261203002', amount: -80, method: '原路退回', paidAt: now - 86400000 * 5, source: 'refund' },
+      ],
       // 对账单
       reconciles: [],
       // 结算单
       settlements: [],
       // 用户列表
       users: [
-        { id: 'U10001', phone: '138****8888', company: '湖北智科创新科技有限公司', registerAt: now - 86400000 * 30, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: now + 86400000 * 27, aicBalance: 9000, aicTotalRecharged: 12000, aicTotalConsumed: 3000, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 500 },
-        { id: 'U10002', phone: '139****6666', company: '武汉云算科技有限公司', registerAt: now - 86400000 * 12, authStatus: 'verified', role: 'normal', vipLevel: 'none', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 3493, aicTotalRecharged: 5000, aicTotalConsumed: 1507, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 300 },
-        { id: 'U10003', phone: '137****1234', company: '荆楚智造工业互联网公司', registerAt: now - 86400000 * 6, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 15832, aicTotalRecharged: 20000, aicTotalConsumed: 4168, aicTotalRefunded: 0, aicGiftBalance: 500, aicTotalGranted: 500, aicThreshold: 0 },
+        { id: 'U10001', phone: '138****8888', company: '湖北智科创新科技有限公司', registerAt: now - 86400000 * 30, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: now + 86400000 * 27, aicBalance: 7000, aicTotalRecharged: 12000, aicTotalConsumed: 3000, aicTotalRefunded: 2000, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 300, aicThresholdMode: 'amount', aicThresholdPercent: 0 },
+        { id: 'U10002', phone: '139****6666', company: '武汉云算科技有限公司', registerAt: now - 86400000 * 12, authStatus: 'verified', role: 'normal', vipLevel: 'none', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 2693, aicTotalRecharged: 5000, aicTotalConsumed: 1507, aicTotalRefunded: 800, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 300, aicThresholdMode: 'amount', aicThresholdPercent: 0 },
+        { id: 'U10003', phone: '137****1234', company: '荆楚智造工业互联网公司', registerAt: now - 86400000 * 6, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: 0, svipExpireAt: 0, aicBalance: 15832, aicTotalRecharged: 20000, aicTotalConsumed: 4168, aicTotalRefunded: 0, aicGiftBalance: 500, aicTotalGranted: 500, aicThreshold: 0, aicThresholdMode: 'amount', aicThresholdPercent: 0 },
+        // 小程序演示账号（演示场景：余额 5000 AIC，运营后台已设置阈值 3000 AIC）
+        { id: 'DEMO_VERIFIED', phone: '13800138000', company: '武汉企融通演示科技有限公司', creditCode: '91420100MA4K12345X', contact: '张明', registerAt: now - 86400000 * 60, authStatus: 'verified', role: 'normal', vipLevel: 'vip', vipExpireAt: now + 86400000 * 90, svipExpireAt: 0, aicBalance: 5000, aicTotalRecharged: 5000, aicTotalConsumed: 0, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 300, aicThresholdMode: 'amount', aicThresholdPercent: 0, aicMaxBalance: 5000 },
       ],
+      // 小程序演示账号（登录页“演示账号”入口使用，保留余额与阈值配置）
+      demoAccounts: {
+        DEMO_VERIFIED: { id: 'DEMO_VERIFIED', phone: '13800138000', loginPhone: '13800138000', company: '武汉企融通演示科技有限公司', creditCode: '91420100MA4K12345X', contact: '张明', authStatus: 'verified', authMaterials: [], authNote: '', registerAt: now - 86400000 * 60, role: 'normal', vipLevel: 'vip', vipExpireAt: now + 86400000 * 90, svipExpireAt: 0, aicBalance: 5000, aicTotalRecharged: 5000, aicTotalConsumed: 0, aicTotalRefunded: 0, aicGiftBalance: 0, aicTotalGranted: 0, aicThreshold: 300, aicThresholdMode: 'amount', aicThresholdPercent: 0, aicMaxBalance: 5000 },
+      },
       // 操作日志
       opLogs: [
         { id: 'LOG1', action: '会员调整', detail: '湖北智科创新科技有限公司 → SVIP', operator: 'admin', at: now - 86400000 * 1 },
@@ -659,7 +805,7 @@ CA认证：已通过合规电子认证`,
         { id: 'vipOrders.view', name: 'AIC充值订单', category: 'VIP余额' },
         { id: 'aicGrants.view', name: 'AIC赠送', category: 'VIP余额' },
         { id: 'aicConsumptions.view', name: 'AIC消耗统计', category: 'VIP余额' },
-        { id: 'refundRequests.view', name: '退款申请', category: 'VIP余额' },
+        { id: 'refundRequests.view', name: '退款管理', category: 'VIP余额' },
         { id: 'aicConfig.view', name: 'SVIP管理', category: 'VIP余额' },
         { id: 'payFlows.view', name: '支付流水', category: '订单与财务' },
         { id: 'invoices.view', name: '发票管理', category: '订单与财务' },
@@ -693,12 +839,88 @@ CA认证：已通过合规电子认证`,
     return state;
   }
 
+  // 让「当前登录用户」与用户列表中的同一条记录指向同一个对象，保证小程序端与运营后台的数据实时一致
+  const USER_SYNC_FIELDS = ['aicBalance', 'aicTotalRecharged', 'aicTotalConsumed', 'aicTotalRefunded', 'aicGiftBalance', 'aicTotalGranted', 'vipLevel', 'vipExpireAt', 'svipExpireAt', 'aicThreshold', 'aicThresholdMode', 'aicThresholdPercent', 'aicMaxBalance'];
+  function bindCurrentUser() {
+    if (!state || !state.currentUser || !Array.isArray(state.users)) return;
+    const cur = state.currentUser;
+    const u = state.users.find(x => x.id === cur.id);
+    if (!u || u === cur) return;
+    USER_SYNC_FIELDS.forEach(k => { if (typeof cur[k] !== 'undefined') u[k] = cur[k]; });
+    state.currentUser = u;
+  }
+
   let state = load() || seed();
+  bindCurrentUser();
+
+  // 兼容已完成初始化的旧演示数据：若退款申请为空，补充一批 mock 数据（仅执行一次）
+  if (state && !state.refundMockMigrated) {
+    if (!Array.isArray(state.refundRequests) || state.refundRequests.length === 0) {
+      state.refundRequests = seedRefundRequests(Date.now());
+    }
+    state.refundMockMigrated = true;
+    save(state);
+  }
+
+  // 兼容已初始化的旧演示数据：补齐阈值方式字段（默认按金额）
+  if (state && !state.thresholdModeMigrated) {
+    const ensureThresholdFields = (u) => {
+      if (!u) return;
+      if (u.aicThresholdMode !== 'amount' && u.aicThresholdMode !== 'percent') u.aicThresholdMode = 'amount';
+      if (typeof u.aicThresholdPercent !== 'number') u.aicThresholdPercent = 0;
+    };
+    (state.users || []).forEach(ensureThresholdFields);
+    ensureThresholdFields(state.currentUser);
+    state.thresholdModeMigrated = true;
+    save(state);
+  }
+
+  // 演示场景数据：小程序演示账号余额 5000 AIC、运营后台阈值为 3000 AIC；经营分析报告简易版消耗 2000 AIC
+  if (state && !state.aicDemoScenarioMigrated) {
+    const nowTs = Date.now();
+    const demoId = 'DEMO_VERIFIED';
+    const demoPatch = {
+      phone: '13800138000', loginPhone: '13800138000', company: '武汉企融通演示科技有限公司',
+      creditCode: '91420100MA4K12345X', contact: '张明', authStatus: 'verified',
+      vipLevel: 'vip', vipExpireAt: nowTs + 86400000 * 90, svipExpireAt: 0,
+      aicBalance: 5000, aicTotalRecharged: 5000, aicTotalConsumed: 0, aicTotalRefunded: 0,
+      aicGiftBalance: 0, aicTotalGranted: 0,
+      aicThreshold: 300, aicThresholdMode: 'amount', aicThresholdPercent: 0,
+      aicMaxBalance: 5000,
+    };
+    state.users = state.users || [];
+    let ui = state.users.findIndex(u => u.id === demoId);
+    if (ui >= 0) {
+      Object.assign(state.users[ui], demoPatch);
+    } else {
+      state.users.push(Object.assign({ id: demoId, registerAt: nowTs - 86400000 * 60, role: 'normal', authMaterials: [], authNote: '' }, demoPatch));
+      ui = state.users.length - 1;
+    }
+    state.demoAccounts = state.demoAccounts || {};
+    state.demoAccounts[demoId] = Object.assign({ id: demoId, registerAt: nowTs - 86400000 * 60, role: 'normal', authMaterials: [], authNote: '' }, state.demoAccounts[demoId] || {}, demoPatch);
+    if (state.currentUser && state.currentUser.id === demoId) state.currentUser = state.users[ui];
+    const rpt = (state.reports || []).find(r => r.id === 'R1');
+    if (rpt && rpt.tiers && rpt.tiers[0]) rpt.tiers[0].aic = 2000;
+    state.aicDemoScenarioMigrated = true;
+    save(state);
+  }
+
+  // 演示账号 AIC 余额上限：最高 5000 AIC（超出则不可充值/赠送）
+  if (state && !state.aicMaxCapMigrated) {
+    const capDemoId = 'DEMO_VERIFIED';
+    const demoUser = (state.users || []).find(u => u.id === capDemoId);
+    if (demoUser) demoUser.aicMaxBalance = 5000;
+    if (state.demoAccounts && state.demoAccounts[capDemoId]) state.demoAccounts[capDemoId].aicMaxBalance = 5000;
+    if (state.currentUser && state.currentUser.id === capDemoId) state.currentUser.aicMaxBalance = 5000;
+    state.aicMaxCapMigrated = true;
+    save(state);
+  }
 
   function get() { return state; }
   function set(updater) {
     const next = (typeof updater === 'function') ? updater(state) : updater;
     state = next;
+    bindCurrentUser();
     save(state);
     notify('change', null);
   }
@@ -716,6 +938,7 @@ CA认证：已通过合规电子认证`,
     channel.onmessage = (e) => {
       // 别的窗口写了 localStorage，重新载入再广播本地监听
       state = load() || state;
+      bindCurrentUser();
       const { name, payload } = e.data || {};
       listeners.forEach(fn => { try { fn(name, payload, state); } catch (err) {} });
     };
@@ -724,12 +947,22 @@ CA认证：已通过合规电子认证`,
   global.addEventListener('storage', (e) => {
     if (e.key === KEY) {
       state = load() || state;
+      bindCurrentUser();
       listeners.forEach(fn => { try { fn('storage', null, state); } catch (err) {} });
     }
   });
 
   // 工具：生成 id / 写日志
   function uid(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  // 计算用户当前生效的最低保留 AIC：按金额为「元 × 10」，按百分比为「当前余额 × 比例」
+  function thresholdReserveAic(user) {
+    if (!user) return 0;
+    if (user.aicThresholdMode === 'percent') {
+      const pct = Math.max(0, Math.min(100, Number(user.aicThresholdPercent) || 0));
+      return Math.round((user.aicBalance || 0) * pct / 100 * 100) / 100;
+    }
+    return Math.max(0, Number(user.aicThreshold) || 0) * 10;
+  }
   function log(action, detail, operator = '系统') {
     state.opLogs.unshift({ id: uid('LG'), action, detail, operator, at: Date.now() });
     if (state.opLogs.length > 500) state.opLogs.length = 500;
@@ -739,11 +972,12 @@ CA认证：已通过合规电子认证`,
   function reset() {
     localStorage.removeItem(KEY);
     state = seed();
+    bindCurrentUser();
     state.isLoggedIn = false;
     state.ehbAuthToken = '';
     state.ehbAuthTime = 0;
     notify('reset', null);
   }
 
-  global.Store = { get, set, patch, on, uid, log, reset };
+  global.Store = { get, set, patch, on, uid, log, reset, thresholdReserveAic };
 })(window);
