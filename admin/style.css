@@ -334,7 +334,9 @@ html, body {
 }
 .tbl tbody tr:hover { background: var(--bg); }
 .tbl tbody tr:last-child td { border-bottom: none; }
-.tbl .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tbl .actions { white-space: nowrap; }
+.tbl .actions .btn { margin: 2px 6px 2px 0; vertical-align: middle; }
+.tbl .actions .btn:last-child { margin-right: 0; }
 .tbl .empty-row td { text-align: center; padding: 48px; color: var(--text3); }
 
 .tbl-pager {

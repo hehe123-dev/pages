@@ -167,10 +167,12 @@
           ${filterHtml}
           ${extraHtml ? '<div class="grow"></div>' + extraHtml : '<div class="grow"></div>'}
         </div>
-        <table class="tbl">
-          <thead><tr>${thead}</tr></thead>
-          <tbody data-tv-body></tbody>
-        </table>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr>${thead}</tr></thead>
+            <tbody data-tv-body></tbody>
+          </table>
+        </div>
         <div class="pager" data-tv-pager></div>
       `;
 
@@ -339,7 +341,7 @@
       { id: 'vipOrders', ico: 'credit-card', label: 'AIC 充值订单', badge: 0 },
       { id: 'aicGrants', ico: 'gift', label: 'AIC 赠送', badge: 0 },
       { id: 'aicConsumptions', ico: 'activity', label: 'AIC 消耗统计', badge: 0 },
-      { id: 'refundRequests', ico: 'undo-2', label: '退款申请', badge: 0 },
+      { id: 'refundRequests', ico: 'undo-2', label: '退款管理', badge: 0 },
       { id: 'aicConfig', ico: 'crown', label: 'SVIP管理', badge: 0 },
     ]},
     { grp: '订单与财务', items: [
@@ -465,7 +467,7 @@
       </div>
       <div class="stat-row">
         <div class="stat-card"><div class="l">今日消耗 AIC</div><div class="v orange">${todayConsumed.toFixed(1)}</div></div>
-        <div class="stat-card"><div class="l">退款申请</div><div class="v ${pendingRefunds ? 'orange' : ''}">${pendingRefunds}</div></div>
+        <div class="stat-card"><div class="l">待处理退款</div><div class="v ${pendingRefunds ? 'orange' : ''}">${pendingRefunds}</div></div>
         <div class="stat-card"><div class="l">已认证用户</div><div class="v">${verifiedUsers}</div></div>
         <div class="stat-card"><div class="l">待处理发票</div><div class="v orange">${pendingInv}</div></div>
       </div>
@@ -988,6 +990,15 @@
       if (!isMember) return '-';
       return `${(u.aicBalance || 0)} AIC（${fmtYuan(u.aicBalance || 0)} 元）${(u.aicGiftBalance || 0) > 0 ? '<br><span style="font-size:11px;color:#f57c00">含赠送 ' + (u.aicGiftBalance || 0) + ' AIC</span>' : ''}`;
     };
+    const thresholdText = (u) => {
+      if ((u.aicThresholdMode || 'amount') === 'percent') {
+        const pct = Math.max(0, Math.min(100, Number(u.aicThresholdPercent) || 0));
+        if (pct <= 0) return '不限制';
+        return `${pct}%（保留 ${Store.thresholdReserveAic(u)} AIC）`;
+      }
+      const amt = Number(u.aicThreshold) || 0;
+      return amt > 0 ? `${amt * 10} AIC（${amt} 元）` : '不限制';
+    };
     const hasOp = canAicGrant;
     $content.innerHTML = `
       <div class="page-head"><h1>用户管理</h1></div>
@@ -1026,7 +1037,7 @@
           <td><span class="tag green">已认证</span></td>
           <td>${vipBadge(u)}</td>
           <td>${aicDisplay(u)}</td>
-          <td>${(u.aicThreshold || 0) > 0 ? (u.aicThreshold * 10) + ' AIC（' + (u.aicThreshold) + ' 元）' : '不限制'}</td>
+          <td>${thresholdText(u)}</td>
           <td>${U.fmtDate(u.registerAt)}</td>
           ${canAicGrant ? `<td class="actions">
             <button class="btn sm muted" data-view="${u.id}"><i data-lucide="eye"></i>查看</button>
@@ -1052,9 +1063,10 @@
             <div class="kv"><div class="k">会员等级</div><div class="v">${lv === 'svip' ? 'SVIP' : 'VIP'}</div></div>
             ${u.svipExpireAt && u.svipExpireAt > Date.now() ? `<div class="kv"><div class="k">SVIP到期</div><div class="v">${U.fmtDate(u.svipExpireAt, false)}</div></div>` : ''}
             <div class="kv"><div class="k">AIC 余额</div><div class="v">${(u.aicBalance || 0)} AIC（${fmtYuan(u.aicBalance || 0)} 元）</div></div>
-            <div class="kv"><div class="k">AIC 消耗阈值</div><div class="v">${(u.aicThreshold || 0) > 0 ? (u.aicThreshold * 10) + ' AIC（' + (u.aicThreshold) + ' 元）' : '不限制'}</div></div>
+            <div class="kv"><div class="k">AIC 消耗阈值</div><div class="v">${thresholdText(u)}</div></div>
             <div class="kv"><div class="k">其中赠送（不可退）</div><div class="v">${(u.aicGiftBalance || 0).toFixed(1)}</div></div>
             <div class="kv"><div class="k">累计赠送</div><div class="v">${(u.aicTotalGranted || 0).toFixed(1)}</div></div>
+            ${u.aicMaxBalance > 0 ? `<div class="kv"><div class="k">AIC 余额上限</div><div class="v">${Number(u.aicMaxBalance).toLocaleString()} AIC</div></div>` : ''}
             ` : ''}
             <div class="kv"><div class="k">注册时间</div><div class="v">${U.fmtDate(u.registerAt)}</div></div>
           `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
@@ -1102,28 +1114,68 @@
     };
   }
 
-  // 设置用户 AIC 消耗最低保留阈值（元）
+  // 设置用户 AIC 消耗最低保留阈值（支持按金额 / 按百分比，两种配置并存）
   function setAicThreshold(id) {
     const s = Store.get();
     const u = s.users.find(x => x.id === id);
     if (!u) return;
     const balanceYuan = ((u.aicBalance || 0) / 10).toFixed(2);
+    const mode = u.aicThresholdMode === 'percent' ? 'percent' : 'amount';
+    const amount = Number(u.aicThreshold) || 0;
+    const percent = Number(u.aicThresholdPercent) || 0;
     openModal('设置 AIC 阈值 - ' + (u.company || ''), `
       <div class="field"><label>当前余额</label><div style="padding:6px 0;color:#666">${balanceYuan} 元（${(u.aicBalance || 0).toFixed(1)} AIC）</div></div>
-      <div class="field"><label>最低保留阈值（元）</label><input class="input" type="number" min="0" step="0.01" id="thVal" value="${(u.aicThreshold || 0) > 0 ? (u.aicThreshold || 0) : ''}" placeholder="如：50（0 表示不限制）"/></div>
-      <div style="font-size:12px;color:#999;margin-top:4px">用户消耗 AIC 后余额（元）不得低于该阈值；设为 0 表示不限制</div>
+      <div class="field" style="margin-bottom:12px">
+        <label>阈值方式</label>
+        <div class="tabs" id="thModeTabs" style="margin-bottom:0">
+          <div class="t ${mode === 'amount' ? 'active' : ''}" data-mode="amount">按金额</div>
+          <div class="t ${mode === 'percent' ? 'active' : ''}" data-mode="percent">按百分比</div>
+        </div>
+      </div>
+      <div class="field" data-pane="amount" style="display:${mode === 'amount' ? 'block' : 'none'}">
+        <label>最低保留阈值（元）</label>
+        <input class="input" type="number" min="0" step="0.01" id="thVal" value="${amount > 0 ? amount : ''}" placeholder="如：50（0 表示不限制）"/>
+        <div style="font-size:12px;color:#999;margin-top:4px">用户消耗 AIC 后余额（元）不得低于该阈值；设为 0 表示不限制</div>
+      </div>
+      <div class="field" data-pane="percent" style="display:${mode === 'percent' ? 'block' : 'none'}">
+        <label>最低保留比例（%）</label>
+        <input class="input" type="number" min="0" max="100" step="0.01" id="thPctVal" value="${percent > 0 ? percent : ''}" placeholder="如：20（0 表示不限制）"/>
+        <div style="font-size:12px;color:#999;margin-top:4px">用户消耗 AIC 后余额不得低于当前余额的该比例；设为 0 表示不限制</div>
+      </div>
     `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button><button class="btn" id="saveThreshold">保存</button>`);
+    let selectedMode = mode;
+    const $tabs = document.getElementById('thModeTabs');
+    $tabs.addEventListener('click', (e) => {
+      const t = e.target.closest('.t');
+      if (!t) return;
+      selectedMode = t.dataset.mode;
+      $tabs.querySelectorAll('.t').forEach(x => x.classList.toggle('active', x === t));
+      document.querySelectorAll('#modalB [data-pane]').forEach(p => {
+        p.style.display = p.dataset.pane === selectedMode ? 'block' : 'none';
+      });
+    });
     document.getElementById('saveThreshold').onclick = () => {
-      const val = parseFloat(document.getElementById('thVal').value);
-      const threshold = isNaN(val) || val < 0 ? 0 : Math.round(val * 100) / 100;
+      const amtVal = parseFloat(document.getElementById('thVal').value);
+      const newAmount = isNaN(amtVal) || amtVal < 0 ? 0 : Math.round(amtVal * 100) / 100;
+      const pctVal = parseFloat(document.getElementById('thPctVal').value);
+      const newPercent = isNaN(pctVal) || pctVal < 0 ? 0 : Math.min(100, Math.round(pctVal * 100) / 100);
       const ss = Store.get();
       const t = ss.users.find(x => x.id === id);
       if (t) {
-        t.aicThreshold = threshold;
-        if (t.id === ss.currentUser.id) ss.currentUser.aicThreshold = threshold;
-        Store.log('设置AIC阈值', `${t.company} 阈值 ${threshold > 0 ? threshold + ' 元' : '不限制'}`, 'admin');
+        t.aicThreshold = newAmount;
+        t.aicThresholdPercent = newPercent;
+        t.aicThresholdMode = selectedMode;
+        if (t.id === ss.currentUser.id) {
+          ss.currentUser.aicThreshold = newAmount;
+          ss.currentUser.aicThresholdPercent = newPercent;
+          ss.currentUser.aicThresholdMode = selectedMode;
+        }
+        const summary = selectedMode === 'percent'
+          ? (newPercent > 0 ? `保留比例 ${newPercent}%（${Store.thresholdReserveAic(t)} AIC）` : '不限制')
+          : `阈值 ${newAmount > 0 ? newAmount + ' 元' : '不限制'}`;
+        Store.log('设置AIC阈值', `${t.company} ${summary}`, 'admin');
       }
-      Store.set(ss); closeModal(); toast('已保存');
+      Store.set(ss); closeModal(); toast('已保存，按' + (selectedMode === 'percent' ? '百分比' : '金额') + '生效');
     };
   }
 
@@ -1145,6 +1197,11 @@
       const ss = Store.get();
       const t = ss.users.find(x => x.id === id);
       if (t) {
+        const cap = Number(t.aicMaxBalance) || 0;
+        if (cap > 0 && (t.aicBalance || 0) + amount > cap) {
+          toast('超出该用户 AIC 余额上限（' + cap.toLocaleString() + ' AIC）', true);
+          return;
+        }
         t.aicBalance = Math.round(((t.aicBalance || 0) + amount) * 10) / 10;
         t.aicGiftBalance = Math.round(((t.aicGiftBalance || 0) + amount) * 10) / 10;
         t.aicTotalGranted = Math.round(((t.aicTotalGranted || 0) + amount) * 10) / 10;
@@ -1522,6 +1579,7 @@
   }
 
   // ---------- 页面：AIC 充值订单 ----------
+  let vipOrdersTable = null;
   register('vipOrders', () => {
     $crumb.innerHTML = '<b>AIC 充值订单</b>';
     const s = Store.get();
@@ -1537,7 +1595,7 @@
       </div>
       <div id="vipOrdersView"></div>
     `;
-    TableView.mount({
+    vipOrdersTable = TableView.mount({
       mountId: 'vipOrdersView',
       source: () => (Store.get().vipOrders || []).filter(o => o.kind !== 'svip'),
       search: { placeholder: '搜索订单号/用户/项目', fields: (o) => [o.id, o.user, o.planName, o.tradeNo] },
@@ -1549,6 +1607,9 @@
       ],
       columns: [{ th: '订单号' }, { th: '用户' }, { th: '项目' }, { th: '金额' }, { th: '到账' }, { th: '下单时间' }, { th: '状态' }, { th: '发票状态' }, { th: '操作' }],
       row: (o) => {
+        const refundedAic = (Store.get().refundRequests || [])
+          .filter(r => r.status === 'approved' && (r.orderId === o.id || r.orderNo === o.id))
+          .reduce((sum, r) => sum + (r.refundedAic || r.requestedAic || 0), 0);
         return `
         <tr>
           <td>${o.id}</td>
@@ -1557,9 +1618,13 @@
           <td>${U.fmtMoney(o.amount)}</td>
           <td>+${(o.aic || o.amount).toFixed(1)} AIC</td>
           <td>${U.fmtDate(o.createdAt)}</td>
-          <td>${o.payStatus === 'paid' ? '<span class="tag green">已支付</span>' : '<span class="tag orange">待支付</span>'}</td>
+          <td>${o.payStatus !== 'paid' ? '<span class="tag orange">待支付</span>' : (o.deliveryStatus === 'completed' ? '<span class="tag green">已完结</span>' : '<span class="tag blue">交付中</span>')}${refundedAic > 0 ? '<div style="margin-top:4px"><span class="tag orange">已退 ' + refundedAic.toFixed(1) + ' AIC</span></div>' : ''}</td>
           <td>${o.invoiceId ? '<span class="tag green">已开票</span>' : '<span class="tag gray">未开票</span>'}</td>
-          <td class="actions"><button class="btn sm muted" data-view="${o.id}">详情</button></td>
+          <td class="actions">
+            <button class="btn sm muted" data-view="${o.id}">详情</button>
+            ${o.payStatus === 'paid' && o.deliveryStatus !== 'completed' ? `<button class="btn sm muted" data-status="${o.id}">更改状态</button>` : ''}
+            ${o.payStatus === 'paid' && o.deliveryStatus !== 'completed' ? `<button class="btn sm success" data-refund="${o.id}">退款</button>` : ''}
+          </td>
         </tr>
       `;},
       empty: '未找到符合条件的订单',
@@ -1568,22 +1633,68 @@
           const ss = Store.get();
           const o = (ss.vipOrders || []).find(x => x.id === b.dataset.view);
           if (!o) return;
+          const refundedAic = (ss.refundRequests || [])
+            .filter(r => r.status === 'approved' && (r.orderId === o.id || r.orderNo === o.id))
+            .reduce((sum, r) => sum + (r.refundedAic || r.requestedAic || 0), 0);
+          const statusTag = o.payStatus !== 'paid'
+            ? '<span class="tag orange">待支付</span>'
+            : (o.deliveryStatus === 'completed' ? '<span class="tag green">已完结</span>' : '<span class="tag blue">交付中</span>');
           openModal('订单详情', `
-            <div class="kv"><div class="k">订单号</div><div class="v">${o.id}</div></div>
-            <div class="kv"><div class="k">用户</div><div class="v">${U.escapeHtml(o.user)} (${o.userId})</div></div>
-            <div class="kv"><div class="k">项目</div><div class="v">${U.escapeHtml(o.planName || '-')}</div></div>
-            <div class="kv"><div class="k">金额</div><div class="v">${U.fmtMoney(o.amount)}</div></div>
-            <div class="kv"><div class="k">到账 AIC</div><div class="v">${(o.aic || o.amount).toFixed(1)}</div></div>
-            <div class="kv"><div class="k">交易号</div><div class="v">${o.tradeNo || '-'}</div></div>
+            <div style="background:#f8f9fa;border-radius:12px;padding:18px 20px">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between">
+                <div>
+                  <div style="font-size:12px;color:#999;margin-bottom:6px">订单金额</div>
+                  <div style="font-size:26px;font-weight:700;color:#111;line-height:1.2">${U.fmtMoney(o.amount)}</div>
+                </div>
+                <div style="text-align:right">
+                  <div style="font-size:12px;color:#999;margin-bottom:6px">订单状态</div>
+                  <div>${statusTag}</div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:#999">
+                <span>订单号 ${o.id}</span>
+                <span>下单 ${U.fmtDate(o.createdAt)}</span>
+              </div>
+            </div>
+
+            <div class="detail-section-title">用户与项目</div>
+            <div class="kv"><div class="k">用户</div><div class="v" style="font-weight:600">${U.escapeHtml(o.user)}<span style="font-weight:400;color:#999">（${o.userId}）</span></div></div>
+            <div class="kv"><div class="k">充值项目</div><div class="v">${U.escapeHtml(o.planName || '-')}</div></div>
+            <div class="kv"><div class="k">到账 AIC</div><div class="v" style="font-weight:600;color:#059669">+${(o.aic || o.amount).toFixed(1)} AIC</div></div>
+            ${refundedAic > 0 ? `<div class="kv"><div class="k">已退 AIC</div><div class="v" style="color:#D97706">-${refundedAic.toFixed(1)} AIC</div></div>` : ''}
+
+            <div class="detail-section-title">支付信息</div>
             <div class="kv"><div class="k">支付方式</div><div class="v">${U.escapeHtml(o.payMethod || '-')}</div></div>
-            <div class="kv"><div class="k">下单时间</div><div class="v">${U.fmtDate(o.createdAt)}</div></div>
+            <div class="kv"><div class="k">交易号</div><div class="v" style="font-family:ui-monospace,Consolas,monospace;font-size:13px">${o.tradeNo || '-'}</div></div>
             <div class="kv"><div class="k">支付时间</div><div class="v">${o.paidAt ? U.fmtDate(o.paidAt) : '-'}</div></div>
-            <div class="kv"><div class="k">发票</div><div class="v">${o.invoiceId ? '<span class="tag green">已开具 ' + o.invoiceId + '</span>' : '<span class="tag gray">未开具</span>'}</div></div>
+            ${o.deliveryStatus === 'completed' && o.completedAt ? `<div class="kv"><div class="k">完结时间</div><div class="v">${U.fmtDate(o.completedAt)}</div></div>` : ''}
+
+            <div class="detail-section-title">发票</div>
+            <div class="kv"><div class="k">开票状态</div><div class="v">${o.invoiceId ? '<span class="tag green">已开具 ' + o.invoiceId + '</span>' : '<span class="tag gray">未开具</span>'}</div></div>
           `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
         });
+        root.querySelectorAll('[data-status]').forEach(b => b.onclick = () => changeOrderStatus(b.dataset.status));
+        root.querySelectorAll('[data-refund]').forEach(b => b.onclick = () => createRefund(b.dataset.refund));
       },
     });
   });
+
+  // 更改订单状态：支付完成后订单为「交付中」，点击后直接更改为「已完结」
+  function changeOrderStatus(id) {
+    const s = Store.get();
+    const o = (s.vipOrders || []).find(x => x.id === id);
+    if (!o || o.payStatus !== 'paid' || o.deliveryStatus === 'completed') return;
+    if (!confirm('确认将订单 ' + o.id + ' 标记为已完结？')) return;
+    const ss = Store.get();
+    const order = (ss.vipOrders || []).find(x => x.id === id);
+    if (!order) return;
+    order.deliveryStatus = 'completed';
+    order.completedAt = Date.now();
+    Store.log('订单状态变更', `${order.id} 交付中 → 已完结`, 'admin');
+    Store.set(ss);
+    toast('订单已完结');
+    if (vipOrdersTable) vipOrdersTable.refresh();
+  }
 
   function issueVipInvoice(id) {
     const ss = Store.get();
@@ -1826,29 +1937,30 @@
     });
   });
 
-  // ---------- 页面：退款申请 ----------
+  // ---------- 页面：退款管理 ----------
   register('refundRequests', () => {
-    $crumb.innerHTML = '<b>退款申请</b>';
+    $crumb.innerHTML = '<b>退款管理</b>';
     const s = Store.get();
     const list = s.refundRequests || [];
     const pending = list.filter(r => r.status === 'pending');
     const approved = list.filter(r => r.status === 'approved');
     const rejected = list.filter(r => r.status === 'rejected');
     const totalRefunded = approved.reduce((sum, r) => sum + (r.refundedAic || r.requestedAic || 0), 0);
+    const pendingAmount = pending.reduce((sum, r) => sum + (r.requestedAic || 0), 0);
 
     $content.innerHTML = `
-      <div class="page-head"><h1>退款申请</h1></div>
+      <div class="page-head"><h1>退款管理</h1></div>
       <div class="stat-row">
-        <div class="stat-card"><div class="l">待审核</div><div class="v orange">${pending.length}</div></div>
-        <div class="stat-card"><div class="l">已通过</div><div class="v green">${approved.length}</div></div>
-        <div class="stat-card"><div class="l">已驳回</div><div class="v">${rejected.length}</div></div>
-        <div class="stat-card"><div class="l">已退金额</div><div class="v green">${U.fmtMoney(totalRefunded / 10)}</div></div>
+        <div class="stat-card"><div class="l">待处理</div><div class="v orange">${pending.length}</div><div style="font-size:12px;color:#999;margin-top:4px">待确认 ${U.fmtMoney(pendingAmount / 10)}</div></div>
+        <div class="stat-card"><div class="l">已退款</div><div class="v green">${approved.length}</div><div style="font-size:12px;color:#999;margin-top:4px">已完成原路退回</div></div>
+        <div class="stat-card"><div class="l">已驳回</div><div class="v">${rejected.length}</div><div style="font-size:12px;color:#999;margin-top:4px">含金额或资格不符</div></div>
+        <div class="stat-card"><div class="l">已退金额</div><div class="v green">${U.fmtMoney(totalRefunded / 10)}</div><div style="font-size:12px;color:#999;margin-top:4px">累计退回</div></div>
       </div>
       <div class="card-block" style="margin-bottom:12px">
         <div style="font-size:13px;color:#555;line-height:1.7">
-          · 用户基于剩余 AIC 余额发起退款（1 AIC = ¥1）；<br>
-          · 通过后系统自动扣减用户 AIC 余额并记录退款流水；<br>
-          · 已消耗 AIC 不可退款。
+          · 退款在「AIC 充值订单」页面针对已支付订单发起，退款成功后在此生成退款记录；<br>
+          · 单笔订单可退额度 = 订单到账 AIC − 本单已退 AIC，且不超过用户当前可退余额（充值余额扣除赠送部分）；<br>
+          · 退款按原支付渠道退回（1 AIC = ¥0.1），赠送 AIC 不可退，已消耗 AIC 不可退。
         </div>
       </div>
       <div id="refundView"></div>
@@ -1856,127 +1968,170 @@
     TableView.mount({
       mountId: 'refundView',
       source: () => Store.get().refundRequests || [],
-      search: { placeholder: '搜索申请号/用户/原因', fields: (r) => [r.id, r.user, r.userId, r.note] },
+      search: { placeholder: '搜索退款单号/用户/订单号/原因', fields: (r) => [r.id, r.user, r.userId, r.orderNo, r.orderId, r.note, r.reason] },
       filters: [{ id: 'status', label: '状态', options: [
-        { v: 'pending', l: '待审核' },
+        { v: 'pending', l: '待处理' },
         { v: 'approved', l: '已退款' },
         { v: 'rejected', l: '已驳回' },
       ]}],
-      columns: [{ th: '申请号' }, { th: '用户' }, { th: '申请 AIC' }, { th: '折算金额' }, { th: '申请原因' }, { th: '申请时间' }, { th: '状态' }, { th: '操作' }],
+      columns: [{ th: '退款单号' }, { th: '用户' }, { th: '关联订单' }, { th: '退款 AIC' }, { th: '折算金额' }, { th: '退款原因' }, { th: '退款时间' }, { th: '状态' }],
       row: (r) => `
         <tr>
           <td>${r.id}</td>
           <td>${U.escapeHtml(r.user || '')}<br><span style="font-size:11px;color:#999">${r.userId}</span></td>
+          <td><span style="font-size:12px;color:#666">${U.escapeHtml(r.orderNo || r.orderId || '-')}</span></td>
           <td>${(r.requestedAic || 0).toFixed(1)}</td>
           <td>${U.fmtMoney((r.requestedAic || 0) / 10)}</td>
-          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#666">${U.escapeHtml(r.note || '-')}</td>
-          <td>${U.fmtDate(r.createdAt)}</td>
-          <td>${r.status === 'pending' ? '<span class="tag orange">待审核</span>' : r.status === 'approved' ? '<span class="tag green">已退款</span>' : '<span class="tag red">已驳回</span>'}</td>
-          <td class="actions">
-            ${r.status === 'pending' ? `
-              <button class="btn sm success" data-approve="${r.id}"><i data-lucide="check"></i>通过</button>
-              <button class="btn sm danger" data-reject="${r.id}"><i data-lucide="x"></i>驳回</button>
-            ` : `<button class="btn sm muted" data-view="${r.id}">详情</button>`}
-          </td>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#666" title="${U.escapeHtml(r.note || r.reason || '')}">${U.escapeHtml(r.note || r.reason || '-')}</td>
+          <td>${U.fmtDate(r.processedAt || r.createdAt)}</td>
+          <td>${r.status === 'pending' ? '<span class="tag orange">待处理</span>' : r.status === 'approved' ? '<span class="tag green">已退款</span>' : '<span class="tag red">已驳回</span>'}</td>
         </tr>
       `,
-      empty: '暂无退款申请',
-      afterDraw: (_, root) => {
-        root.querySelectorAll('[data-approve]').forEach(b => b.onclick = () => processRefund(b.dataset.approve, 'approved'));
-        root.querySelectorAll('[data-reject]').forEach(b => b.onclick = () => processRefund(b.dataset.reject, 'rejected'));
-        root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
-          const r = (Store.get().refundRequests || []).find(x => x.id === b.dataset.view);
-          if (!r) return;
-          const uNow = (Store.get().users || []).find(x => x.id === r.userId);
-          const curBalance = uNow ? (uNow.aicBalance || 0).toFixed(1) : '-';
-          const curGift = uNow ? (uNow.aicGiftBalance || 0).toFixed(1) : '-';
-          const curRefundable = uNow ? Math.max(0, (uNow.aicBalance || 0) - (uNow.aicGiftBalance || 0)).toFixed(1) : '-';
-          openModal('退款详情', `
-            <div class="kv"><div class="k">申请号</div><div class="v">${r.id}</div></div>
-            <div class="kv"><div class="k">用户</div><div class="v">${U.escapeHtml(r.user)} (${r.userId})</div></div>
-            <div class="kv"><div class="k">申请 AIC</div><div class="v">${(r.requestedAic || 0).toFixed(1)}</div></div>
-            <div class="kv"><div class="k">折算金额</div><div class="v">${U.fmtMoney((r.requestedAic || 0) / 10)}</div></div>
-            <div class="kv"><div class="k">申请时余额</div><div class="v">${(r.balanceBefore || 0).toFixed(1)} AIC</div></div>
-            <div class="kv"><div class="k">其中赠送（不可退）</div><div class="v">${(r.giftBalanceBefore || 0).toFixed(1)} AIC</div></div>
-            ${r.status === 'pending' && uNow ? '<div class="kv" style="background:#fff8e1;padding:6px 8px;border-radius:4px;margin:4px 0"><div class="k" style="font-weight:600">当前余额</div><div class="v" style="font-weight:600">' + curBalance + ' AIC（可退 ' + curRefundable + ' AIC）</div></div>' : ''}
-            <div class="kv"><div class="k">用户备注</div><div class="v">${U.escapeHtml(r.note || '-')}</div></div>
-            <div class="kv"><div class="k">状态</div><div class="v">${r.status === 'pending' ? '<span class="tag orange">待审核</span>' : r.status === 'approved' ? '<span class="tag green">已退款</span>' : '<span class="tag red">已驳回</span>'}</div></div>
-            <div class="kv"><div class="k">处理人</div><div class="v">${U.escapeHtml(r.processedBy || '-')}</div></div>
-            <div class="kv"><div class="k">处理时间</div><div class="v">${r.processedAt ? U.fmtDate(r.processedAt) : '-'}</div></div>
-            <div class="kv"><div class="k">运营备注</div><div class="v">${U.escapeHtml(r.processNote || '-')}</div></div>
-          `, `<button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">关闭</button>`);
-        });
-      },
+      empty: '暂无退款记录',
     });
   });
 
-  function processRefund(id, action) {
-    const ss = Store.get();
-    const r = (ss.refundRequests || []).find(x => x.id === id);
-    if (!r || r.status !== 'pending') return;
-    const isApprove = action === 'approved';
-    const uForRefund = ss.users.find(x => x.id === r.userId);
-    const refundableNow = uForRefund ? Math.max(0, (uForRefund.aicBalance || 0) - (uForRefund.aicGiftBalance || 0)) : (r.balanceBefore || 0);
-    openModal(isApprove ? '通过退款申请' : '驳回退款申请', `
-      <div class="kv"><div class="k">用户</div><div class="v">${U.escapeHtml(r.user)}</div></div>
-      <div class="kv"><div class="k">申请退款</div><div class="v">${(r.requestedAic || 0).toFixed(1)} AIC（${U.fmtMoney((r.requestedAic || 0) / 10)}）</div></div>
-      <div class="kv"><div class="k">当前可退余额</div><div class="v">${refundableNow.toFixed(1)} AIC（已扣除赠送部分）</div></div>
-      ${isApprove ? `
-        <div class="field"><label>实际退款 AIC（可调整）</label>
-          <input class="input" id="rAmt" type="number" min="0.1" step="0.1" max="${refundableNow}" value="${Math.min(r.requestedAic || 0, refundableNow).toFixed(1)}" />
+  // 运营后台发起退款：针对已支付的充值订单退款，金额由运营输入
+  function createRefund(preOrderId) {
+    const s = Store.get();
+    const fmtAic = (v) => Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const order = (s.vipOrders || []).find(o => o.id === preOrderId);
+    if (!order || order.kind === 'svip' || order.payStatus !== 'paid') {
+      toast('该订单不可退款', true); return;
+    }
+    if (order.deliveryStatus === 'completed') {
+      toast('订单已完结，不可退款', true); return;
+    }
+    // 订单维度已退 AIC（取已通过的退款记录）
+    const orderRefunded = (state, orderId) => (state.refundRequests || [])
+      .filter(r => r.status === 'approved' && (r.orderId === orderId || r.orderNo === orderId))
+      .reduce((sum, r) => sum + (r.refundedAic || r.requestedAic || 0), 0);
+    openModal('发起退款', `
+      <div style="background:#f8f9fa;border-radius:10px;padding:12px 14px;margin-bottom:22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:12px;color:#999">退款订单</span>
+          <span style="font-size:12px;color:#666">${U.escapeHtml(order.id)}</span>
         </div>
-      ` : ''}
-      <div class="field"><label>${isApprove ? '处理备注' : '驳回原因'}</label>
-        <textarea class="textarea" id="rNote" placeholder="${isApprove ? '如：已原路退回' : '如：余额不足、记录有误等'}"></textarea>
+        <div style="margin-bottom:10px"><div style="font-size:12px;color:#999;margin-bottom:3px">订单用户</div><div style="font-size:13px;color:#333" id="rfUser">-</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px">
+          <div><div style="font-size:12px;color:#999;margin-bottom:3px">订单金额 / 到账</div><div style="font-size:13px;color:#333" id="rfOrderAmt">-</div></div>
+          <div><div style="font-size:12px;color:#999;margin-bottom:3px">本单已退</div><div style="font-size:13px;color:#333" id="rfOrderRefunded">-</div></div>
+          <div><div style="font-size:12px;color:#999;margin-bottom:3px">本单可退额度</div><div style="font-size:13px;color:#333;font-weight:600" id="rfOrderLeft">-</div></div>
+          <div><div style="font-size:12px;color:#999;margin-bottom:3px">用户当前可退余额</div><div style="font-size:13px;color:#333" id="rfUserLeft">-</div></div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <span style="width:22px;height:22px;border-radius:50%;background:#e8f0ff;color:#2878ff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span>
+        <span style="font-size:14px;font-weight:600;color:#333">填写退款金额</span>
+      </div>
+      <div style="border:1.5px solid #2878ff;background:#f5f9ff;border-radius:10px;padding:14px 16px">
+        <div style="display:flex;align-items:center">
+          <span style="font-size:13px;font-weight:600;color:#333">退款金额</span>
+          <span style="color:#e5484d;margin-left:2px">*</span>
+          <button type="button" id="rfFillAll" style="margin-left:auto;border:none;background:none;color:#2878ff;font-size:12px;cursor:pointer;padding:0">全额退款</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <input class="input" id="rfAmt" type="number" min="0.1" step="0.1" placeholder="请输入退款金额" style="flex:1;height:44px;font-size:20px;font-weight:600;border-color:#2878ff" />
+          <span style="font-size:14px;color:#666;font-weight:500">AIC</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px">
+          <span style="color:#666">折合 <b id="rfYuan" style="color:#059669;font-size:14px">¥0.00</b></span>
+          <span style="color:#999" id="rfMaxHint">最多可退 0.0 AIC</span>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#999;line-height:1.6;margin:8px 0 22px">1 AIC = ¥0.1，退款金额不得超过本单可退额度与用户可退余额的较小值，退款按原支付渠道退回。</div>
+
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <span style="width:22px;height:22px;border-radius:50%;background:#e8f0ff;color:#2878ff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span>
+        <span style="font-size:14px;font-weight:600;color:#333">退款原因</span>
+        <span style="font-size:12px;color:#999">选填</span>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <textarea class="textarea" id="rfReason" placeholder="如：客户申请退回该订单未消耗部分" style="min-height:66px"></textarea>
       </div>
     `, `
       <button class="btn muted" onclick="document.getElementById('modalMask').classList.remove('show')">取消</button>
-      <button class="btn ${isApprove ? 'success' : 'danger'}" id="confirmR">确认${isApprove ? '退款' : '驳回'}</button>
+      <button class="btn success" id="confirmNewRefund">确认退款</button>
     `);
-    document.getElementById('confirmR').onclick = () => {
-      const ss2 = Store.get();
-      const r2 = (ss2.refundRequests || []).find(x => x.id === id);
-      if (!r2) { closeModal(); return; }
-      const u = ss2.users.find(x => x.id === r2.userId);
-      const note = (document.getElementById('rNote').value || '').trim();
-      r2.status = action;
-      r2.processedAt = Date.now();
-      r2.processedBy = 'admin';
-      r2.processNote = note;
-      // 审批完成（通过/驳回）后清除阈值，解锁余额
-      if (u) {
-        u.aicThreshold = 0;
-        if (ss2.currentUser.id === r2.userId) ss2.currentUser.aicThreshold = 0;
+
+    const $amt = document.getElementById('rfAmt');
+    const readState = () => {
+      const st = Store.get();
+      const o = (st.vipOrders || []).find(x => x.id === preOrderId);
+      const u = o ? (st.users || []).find(x => x.id === o.userId) : null;
+      const credited = o ? (o.aic || (o.amount || 0) * 10) : 0;
+      const refunded = o ? orderRefunded(st, o.id) : 0;
+      const orderLeft = Math.max(0, credited - refunded);
+      const userLeft = u ? Math.max(0, (u.aicBalance || 0) - (u.aicGiftBalance || 0)) : 0;
+      return { st, o, u, credited, refunded, orderLeft, userLeft, maxRefund: Math.min(orderLeft, userLeft) };
+    };
+    const refresh = () => {
+      const { o, u, credited, refunded, orderLeft, userLeft, maxRefund } = readState();
+      if (!o) return;
+      document.getElementById('rfUser').textContent = `${o.user}（${o.userId}）`;
+      document.getElementById('rfOrderAmt').innerHTML = `${U.fmtMoney(o.amount)} / ${fmtAic(credited)} AIC`;
+      document.getElementById('rfOrderRefunded').textContent = `${fmtAic(refunded)} AIC`;
+      document.getElementById('rfOrderLeft').innerHTML = `${fmtAic(orderLeft)} AIC <span style="color:#999">（${U.fmtMoney(orderLeft / 10)}）</span>`;
+      document.getElementById('rfUserLeft').innerHTML = `${fmtAic(userLeft)} AIC <span style="color:#999">（余额 ${u ? fmtAic(u.aicBalance) : '0.0'}，含赠送 ${u ? fmtAic(u.aicGiftBalance) : '0.0'} 不可退）</span>`;
+      $amt.max = maxRefund;
+      $amt.placeholder = '请输入退款金额';
+      document.getElementById('rfMaxHint').textContent = '最多可退 ' + fmtAic(maxRefund) + ' AIC（' + U.fmtMoney(maxRefund / 10) + '）';
+    };
+    const syncYuan = () => { document.getElementById('rfYuan').textContent = U.fmtMoney((parseFloat($amt.value) || 0) / 10); };
+    $amt.addEventListener('input', syncYuan);
+    document.getElementById('rfFillAll').onclick = () => {
+      const { maxRefund } = readState();
+      $amt.value = maxRefund > 0 ? maxRefund.toFixed(1) : '';
+      syncYuan();
+    };
+    refresh();
+    syncYuan();
+
+    document.getElementById('confirmNewRefund').onclick = () => {
+      const { st: ss, o, u, maxRefund } = readState();
+      const amt = parseFloat($amt.value) || 0;
+      const reason = (document.getElementById('rfReason').value || '').trim();
+      if (!o || !u) { toast('订单信息异常', true); return; }
+      if (amt <= 0) { toast('请输入有效的退款金额', true); return; }
+      if (maxRefund <= 0) { toast('该订单当前无可退额度', true); return; }
+      if (amt > maxRefund) { toast('退款金额超出可退范围（受订单可退额度与用户可退余额限制）', true); return; }
+      const balanceBefore = u.aicBalance || 0;
+      const giftBefore = u.aicGiftBalance || 0;
+      const refundId = Store.uid('RF');
+      const tradeNo = 'RF' + Date.now();
+      u.aicBalance = Math.round((balanceBefore - amt) * 10) / 10;
+      u.aicTotalRefunded = Math.round(((u.aicTotalRefunded || 0) + amt) * 10) / 10;
+      if (ss.currentUser.id === u.id) {
+        ss.currentUser.aicBalance = u.aicBalance;
+        ss.currentUser.aicTotalRefunded = u.aicTotalRefunded;
       }
-      if (isApprove) {
-        const amt = parseFloat(document.getElementById('rAmt').value) || 0;
-        if (amt <= 0) { toast('退款金额无效', true); return; }
-        const refundable = u ? Math.max(0, (u.aicBalance || 0) - (u.aicGiftBalance || 0)) : 0;
-        if (u && refundable < amt) { toast('可退余额不足（已扣除赠送部分），无法退款', true); return; }
-        r2.refundedAic = amt;
-        if (u) {
-          u.aicBalance = Math.round(((u.aicBalance || 0) - amt) * 10) / 10;
-          u.aicTotalRefunded = Math.round(((u.aicTotalRefunded || 0) + amt) * 10) / 10;
-        }
-        // 同步 currentUser
-        if (ss2.currentUser.id === r2.userId) {
-          ss2.currentUser.aicBalance = u.aicBalance;
-          ss2.currentUser.aicTotalRefunded = u.aicTotalRefunded;
-        }
-        // 退款流水
-        ss2.payFlows.unshift({
-          id: Store.uid('F'), tradeNo: 'RF' + Date.now(),
-          orderId: r2.id, amount: -amt, method: '原路退回',
-          paidAt: Date.now(), source: 'refund',
-        });
-        Store.log('退款审批通过', `${r2.user} 退款 ${amt.toFixed(1)} AIC`, 'admin');
-        toast('已退款');
-      } else {
-        Store.log('退款驳回', `${r2.user} - ${note}`, 'admin');
-        toast('已驳回');
-      }
-      Store.set(ss2);
+      ss.refundRequests = ss.refundRequests || [];
+      ss.refundRequests.unshift({
+        id: refundId,
+        userId: u.id, user: u.company, phone: u.phone,
+        orderId: o.id, orderNo: o.id,
+        requestedAic: amt, amount: Math.round(amt / 10 * 100) / 100, refundedAic: amt,
+        balanceBefore, giftBalanceBefore: giftBefore,
+        reason: reason || '运营后台按订单发起退款', note: reason || '运营后台按订单发起退款',
+        status: 'approved',
+        createdAt: Date.now(), processedAt: Date.now(),
+        processedBy: (ss.currentAdmin && (ss.currentAdmin.realName || ss.currentAdmin.username)) || 'admin',
+        processNote: reason || '运营后台按订单发起退款，已原路退回',
+        refundTradeNo: tradeNo,
+        refundChannel: '原路退回（' + (o.payMethod || '微信支付') + '）',
+      });
+      ss.payFlows = ss.payFlows || [];
+      ss.payFlows.unshift({
+        id: Store.uid('F'), tradeNo, orderId: refundId,
+        amount: -amt / 10, method: '原路退回', paidAt: Date.now(), source: 'refund',
+      });
+      Store.log('后台发起退款', `订单 ${o.id} 退款 ${amt.toFixed(1)} AIC（${U.fmtMoney(amt / 10)}）- ${u.company}`, 'admin');
+      Store.set(ss);
       closeModal();
+      toast('退款成功');
+      // 原地刷新订单列表，不跳转页面
+      if (vipOrdersTable) vipOrdersTable.refresh();
     };
   }
 
