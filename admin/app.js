@@ -2032,15 +2032,15 @@
           <button type="button" id="rfFillAll" style="margin-left:auto;border:none;background:none;color:#2878ff;font-size:12px;cursor:pointer;padding:0">全额退款</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-          <input class="input" id="rfAmt" type="number" min="0.1" step="0.1" placeholder="请输入退款金额" style="flex:1;height:44px;font-size:20px;font-weight:600;border-color:#2878ff" />
-          <span style="font-size:14px;color:#666;font-weight:500">AIC</span>
+          <input class="input" id="rfAmt" type="number" min="0.01" step="0.01" placeholder="请输入退款金额" style="flex:1;height:44px;font-size:20px;font-weight:600;border-color:#2878ff" />
+          <span style="font-size:18px;color:#333;font-weight:600">¥</span>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px">
-          <span style="color:#666">折合 <b id="rfYuan" style="color:#059669;font-size:14px">¥0.00</b></span>
-          <span style="color:#999" id="rfMaxHint">最多可退 0.0 AIC</span>
+          <span style="color:#666">折合 <b id="rfAic" style="color:#059669;font-size:14px">0.0 AIC</b></span>
+          <span style="color:#999" id="rfMaxHint">最多可退 ¥0.00</span>
         </div>
       </div>
-      <div style="font-size:12px;color:#999;line-height:1.6;margin:8px 0 22px">1 AIC = ¥0.1，退款金额不得超过本单可退额度与用户可退余额的较小值，退款按原支付渠道退回。</div>
+      <div style="font-size:12px;color:#999;line-height:1.6;margin:8px 0 22px">1 AIC = ¥0.1，退款金额（元）不得超过本单可退额度与用户可退余额的较小值，退款按原支付渠道退回。</div>
 
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
         <span style="width:22px;height:22px;border-radius:50%;background:#e8f0ff;color:#2878ff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">2</span>
@@ -2074,28 +2074,29 @@
       document.getElementById('rfOrderRefunded').textContent = `${fmtAic(refunded)} AIC`;
       document.getElementById('rfOrderLeft').innerHTML = `${fmtAic(orderLeft)} AIC <span style="color:#999">（${U.fmtMoney(orderLeft / 10)}）</span>`;
       document.getElementById('rfUserLeft').innerHTML = `${fmtAic(userLeft)} AIC <span style="color:#999">（余额 ${u ? fmtAic(u.aicBalance) : '0.0'}，含赠送 ${u ? fmtAic(u.aicGiftBalance) : '0.0'} 不可退）</span>`;
-      $amt.max = maxRefund;
+      $amt.max = Math.floor(maxRefund / 10 * 100) / 100;
       $amt.placeholder = '请输入退款金额';
-      document.getElementById('rfMaxHint').textContent = '最多可退 ' + fmtAic(maxRefund) + ' AIC（' + U.fmtMoney(maxRefund / 10) + '）';
+      document.getElementById('rfMaxHint').textContent = '最多可退 ' + U.fmtMoney(maxRefund / 10) + '（' + fmtAic(maxRefund) + ' AIC）';
     };
-    const syncYuan = () => { document.getElementById('rfYuan').textContent = U.fmtMoney((parseFloat($amt.value) || 0) / 10); };
-    $amt.addEventListener('input', syncYuan);
+    const syncAic = () => { document.getElementById('rfAic').textContent = fmtAic((parseFloat($amt.value) || 0) * 10) + ' AIC'; };
+    $amt.addEventListener('input', syncAic);
     document.getElementById('rfFillAll').onclick = () => {
       const { maxRefund } = readState();
-      $amt.value = maxRefund > 0 ? maxRefund.toFixed(1) : '';
-      syncYuan();
+      $amt.value = maxRefund > 0 ? (maxRefund / 10).toFixed(2) : '';
+      syncAic();
     };
     refresh();
-    syncYuan();
+    syncAic();
 
     document.getElementById('confirmNewRefund').onclick = () => {
       const { st: ss, o, u, maxRefund } = readState();
-      const amt = parseFloat($amt.value) || 0;
+      const amtYuan = Math.round((parseFloat($amt.value) || 0) * 100) / 100;
+      const amt = Math.round(amtYuan * 10 * 10) / 10;
       const reason = (document.getElementById('rfReason').value || '').trim();
       if (!o || !u) { toast('订单信息异常', true); return; }
-      if (amt <= 0) { toast('请输入有效的退款金额', true); return; }
+      if (amtYuan <= 0) { toast('请输入有效的退款金额', true); return; }
       if (maxRefund <= 0) { toast('该订单当前无可退额度', true); return; }
-      if (amt > maxRefund) { toast('退款金额超出可退范围（受订单可退额度与用户可退余额限制）', true); return; }
+      if (amt > maxRefund + 0.001) { toast('退款金额超出可退范围（最多可退 ' + U.fmtMoney(maxRefund / 10) + '）', true); return; }
       const balanceBefore = u.aicBalance || 0;
       const giftBefore = u.aicGiftBalance || 0;
       const refundId = Store.uid('RF');
@@ -2111,7 +2112,7 @@
         id: refundId,
         userId: u.id, user: u.company, phone: u.phone,
         orderId: o.id, orderNo: o.id,
-        requestedAic: amt, amount: Math.round(amt / 10 * 100) / 100, refundedAic: amt,
+        requestedAic: amt, amount: amtYuan, refundedAic: amt,
         balanceBefore, giftBalanceBefore: giftBefore,
         reason: reason || '运营后台按订单发起退款', note: reason || '运营后台按订单发起退款',
         status: 'approved',
@@ -2124,9 +2125,9 @@
       ss.payFlows = ss.payFlows || [];
       ss.payFlows.unshift({
         id: Store.uid('F'), tradeNo, orderId: refundId,
-        amount: -amt / 10, method: '原路退回', paidAt: Date.now(), source: 'refund',
+        amount: -amtYuan, method: '原路退回', paidAt: Date.now(), source: 'refund',
       });
-      Store.log('后台发起退款', `订单 ${o.id} 退款 ${amt.toFixed(1)} AIC（${U.fmtMoney(amt / 10)}）- ${u.company}`, 'admin');
+      Store.log('后台发起退款', `订单 ${o.id} 退款 ${U.fmtMoney(amtYuan)}（${amt.toFixed(1)} AIC）- ${u.company}`, 'admin');
       Store.set(ss);
       closeModal();
       toast('退款成功');
